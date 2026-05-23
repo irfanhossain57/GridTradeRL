@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GridTradeRL — Multi-Agent DRL for Decentralized P2P Energy Trading</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-0: #0a0d12;
+    --bg-1: #0f1318;
+    --bg-2: #161b22;
+    --bg-3: #1d242d;
+    --bd-1: #2a323d;
+    --bd-2: #3a4452;
+    --tx-0: #e8ecf2;
+    --tx-1: #b6bfcc;
+    --tx-2: #7a8493;
+    --tx-3: #525c6b;
+    --acc-prim: #5dcaa5;     /* teal — MA-TD3 */
+    --acc-prim-dim: #1d9e75;
+    --acc-warn: #f0997b;     /* coral — Greedy */
+    --acc-warn-dim: #d85a30;
+    --acc-mute: #888780;     /* gray  — No-Trade */
+    --acc-mute-dim: #5f5e5a;
+    --acc-pv:  #efad27;      /* amber — sun */
+    --acc-bat: #7f77dd;      /* purple — battery */
+    --acc-grid: #4a90c0;     /* blue — grid */
+    --grid-line: rgba(122, 132, 147, 0.08);
+  }
+  html, body {
+    background: var(--bg-0);
+    color: var(--tx-0);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-weight: 400;
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body {
+    background-image:
+      radial-gradient(at 12% 8%,  rgba(93,202,165,0.06) 0, transparent 38%),
+      radial-gradient(at 88% 92%, rgba(127,119,221,0.05) 0, transparent 42%);
+  }
+  .mono { font-family: "JetBrains Mono", monospace; font-feature-settings: "ss01"; }
+  .serif { font-family: "Fraunces", serif; font-style: italic; }
+
+  /* ── header ──────────────────────────────────────────── */
+  header {
+    border-bottom: 1px solid var(--bd-1);
+    padding: 28px 48px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 32px;
+  }
+  .logomark {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .logomark .glyph {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    border: 1px solid var(--acc-prim-dim);
+    background: rgba(29, 158, 117, 0.08);
+    color: var(--acc-prim);
+  }
+  .logomark .glyph svg { width: 22px; height: 22px; }
+  .logomark .text .name {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 14px; font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--tx-0);
+  }
+  .logomark .text .name span { color: var(--acc-prim); }
+  .logomark .text .sub {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; color: var(--tx-3); letter-spacing: 0.12em;
+    margin-top: 2px; text-transform: uppercase;
+  }
+  .meta {
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; color: var(--tx-2);
+    letter-spacing: 0.08em;
+  }
+  .meta span { color: var(--acc-prim); }
+
+  /* ── hero / title ────────────────────────────────────── */
+  .hero {
+    padding: 52px 48px 40px;
+    border-bottom: 1px solid var(--bd-1);
+    position: relative;
+  }
+  .hero .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.18em;
+    color: var(--acc-prim); text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-family: "Fraunces", serif;
+    font-weight: 400;
+    font-size: 54px;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    max-width: 1100px;
+  }
+  .hero h1 em {
+    font-style: italic;
+    color: var(--acc-prim);
+    font-weight: 300;
+  }
+  .hero .lede {
+    margin-top: 24px;
+    max-width: 760px;
+    color: var(--tx-1);
+    font-size: 16.5px;
+    line-height: 1.7;
+  }
+  .hero .lede code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    background: var(--bg-2);
+    padding: 2px 8px;
+    border-radius: 3px;
+    color: var(--tx-0);
+    border: 1px solid var(--bd-1);
+  }
+  .hero-deco {
+    position: absolute;
+    right: 48px; top: 52px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: var(--tx-3);
+    text-align: right;
+    letter-spacing: 0.1em;
+    line-height: 1.7;
+  }
+
+  /* ── section frame ───────────────────────────────────── */
+  section {
+    padding: 56px 48px;
+    border-bottom: 1px solid var(--bd-1);
+  }
+  .section-head {
+    display: flex; align-items: baseline; gap: 18px;
+    margin-bottom: 36px;
+  }
+  .section-num {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px; color: var(--acc-prim);
+    letter-spacing: 0.1em;
+  }
+  .section-title {
+    font-family: "Fraunces", serif;
+    font-weight: 400;
+    font-size: 30px;
+    letter-spacing: -0.01em;
+  }
+  .section-title em { font-style: italic; color: var(--acc-prim); }
+  .section-rule {
+    flex: 1; height: 1px;
+    background: linear-gradient(to right, var(--bd-2), transparent);
+  }
+
+  /* ── stat strip ──────────────────────────────────────── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--bd-1);
+    border: 1px solid var(--bd-1);
+  }
+  .stat {
+    background: var(--bg-1);
+    padding: 24px 26px;
+    position: relative;
+  }
+  .stat-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; color: var(--tx-3);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .stat-value {
+    font-family: "Fraunces", serif;
+    font-size: 42px; font-weight: 400;
+    line-height: 1; letter-spacing: -0.02em;
+  }
+  .stat-value.pos { color: var(--acc-prim); }
+  .stat-value.neg { color: var(--acc-warn); }
+  .stat-sub {
+    margin-top: 10px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; color: var(--tx-2);
+    letter-spacing: 0.05em;
+  }
+  .stat-sub b { color: var(--tx-0); font-weight: 500; }
+  .stat::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 3px; height: 22px; background: var(--acc-prim);
+  }
+  .stat:nth-child(2)::before { background: var(--acc-pv); }
+  .stat:nth-child(3)::before { background: var(--acc-bat); }
+  .stat:nth-child(4)::before { background: var(--acc-grid); }
+
+  /* ── architecture diagram ────────────────────────────── */
+  .arch {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 48px;
+    align-items: start;
+  }
+  .arch-text p {
+    color: var(--tx-1);
+    margin-bottom: 16px;
+    font-size: 15px;
+  }
+  .arch-text p strong {
+    color: var(--tx-0); font-weight: 500;
+  }
+  .arch-text .formula {
+    margin: 22px 0;
+    padding: 18px 22px;
+    background: var(--bg-1);
+    border-left: 2px solid var(--acc-prim);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    color: var(--tx-1);
+    line-height: 1.8;
+  }
+  .arch-text .formula b { color: var(--acc-prim); font-weight: 500; }
+  .arch-svg {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-1);
+    padding: 24px;
+  }
+  .arch-svg svg { width: 100%; height: auto; }
+
+  /* ── prosumer cards ──────────────────────────────────── */
+  .prosumer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 8px;
+  }
+  .prosumer {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-1);
+    padding: 18px;
+    position: relative;
+    transition: border-color 0.15s;
+  }
+  .prosumer:hover { border-color: var(--bd-2); }
+  .prosumer.producer { border-top: 2px solid var(--acc-pv); }
+  .prosumer.consumer { border-top: 2px solid var(--acc-grid); }
+  .prosumer .pid {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.1em;
+    color: var(--tx-3);
+  }
+  .prosumer .role {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin: 6px 0 14px;
+  }
+  .prosumer.producer .role { color: var(--acc-pv); }
+  .prosumer.consumer .role { color: var(--acc-grid); }
+  .prosumer .specs { display: grid; gap: 6px; }
+  .prosumer .spec {
+    display: flex; justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+  }
+  .prosumer .spec .k { color: var(--tx-3); }
+  .prosumer .spec .v { color: var(--tx-0); font-weight: 500; }
+
+  /* ── playback ─────────────────────────────────────────── */
+  .playback-shell {
+    background: var(--bg-1);
+    border: 1px solid var(--bd-1);
+    padding: 32px;
+  }
+  .playback-controls {
+    display: flex; align-items: center; gap: 18px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--bd-1);
+    margin-bottom: 28px;
+  }
+  .policy-tabs {
+    display: flex; gap: 0;
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    padding: 3px;
+  }
+  .tab {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--tx-2);
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab.active {
+    background: var(--bg-3);
+    color: var(--tx-0);
+  }
+  .tab.active.policy-MATD3   { color: var(--acc-prim); }
+  .tab.active.policy-Greedy  { color: var(--acc-warn); }
+  .tab.active.policy-NoTrade { color: var(--acc-mute); }
+
+  .play-btn {
+    width: 38px; height: 38px;
+    display: grid; place-items: center;
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    color: var(--tx-0);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .play-btn:hover { border-color: var(--acc-prim); color: var(--acc-prim); }
+  .play-btn svg { width: 14px; height: 14px; }
+
+  .hour-slider-wrap { flex: 1; }
+  .hour-slider-wrap input[type=range] {
+    width: 100%;
+    -webkit-appearance: none; appearance: none;
+    height: 4px;
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    outline: none;
+  }
+  .hour-slider-wrap input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: var(--acc-prim);
+    border: 2px solid var(--bg-0);
+    cursor: pointer;
+  }
+  .hour-slider-wrap input[type=range]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    background: var(--acc-prim);
+    border: 2px solid var(--bg-0);
+    cursor: pointer;
+  }
+  .clock {
+    min-width: 68px; text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 14px; color: var(--tx-0);
+    font-weight: 500;
+  }
+  .clock .ampm { color: var(--tx-3); font-size: 11px; margin-left: 4px; }
+
+  /* ── playback layout ──────────────────────────────────── */
+  .playback-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 32px;
+  }
+  .play-left { display: flex; flex-direction: column; gap: 24px; }
+  .play-right { display: flex; flex-direction: column; gap: 24px; }
+
+  .panel {
+    background: var(--bg-2);
+    border: 1px solid var(--bd-1);
+    padding: 20px 22px;
+  }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 18px;
+  }
+  .panel-head h3 {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--tx-2);
+  }
+  .panel-head .badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; letter-spacing: 0.1em;
+    color: var(--acc-prim);
+    padding: 3px 8px;
+    border: 1px solid var(--acc-prim-dim);
+    background: rgba(29, 158, 117, 0.08);
+  }
+
+  /* market network SVG */
+  #network-svg { width: 100%; height: 320px; display: block; }
+  .market-state {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--bd-1);
+  }
+  .ms-row {
+    display: flex; justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    color: var(--tx-2);
+  }
+  .ms-row .v { color: var(--tx-0); font-weight: 500; }
+
+  /* mini chart panels */
+  .mini-chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 180px;
+  }
+
+  /* trade table */
+  .trade-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+  }
+  .trade-table th {
+    text-align: left;
+    padding: 8px 10px;
+    color: var(--tx-3);
+    font-weight: 400;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--bd-1);
+  }
+  .trade-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--grid-line);
+    color: var(--tx-1);
+  }
+  .trade-table .arrow { color: var(--acc-prim); }
+  .trade-table .price { color: var(--tx-0); font-weight: 500; }
+  .trade-table .empty {
+    text-align: center; padding: 32px;
+    color: var(--tx-3);
+    font-style: italic;
+    font-family: "Fraunces", serif;
+    font-size: 14px;
+  }
+
+  /* ── comparison section ──────────────────────────────── */
+  .comparison-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .comparison-grid .panel { padding: 26px; }
+  .comp-chart-wrap { position: relative; width: 100%; height: 280px; }
+
+  /* learning curve */
+  .lc-wrap { position: relative; width: 100%; height: 320px; }
+
+  /* ── footer ─────────────────────────────────────────── */
+  footer {
+    padding: 40px 48px;
+    text-align: center;
+    color: var(--tx-3);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    line-height: 1.8;
+  }
+  footer .links {
+    margin-top: 12px;
+  }
+  footer .links span {
+    color: var(--tx-2);
+    margin: 0 12px;
+  }
+  footer .sig {
+    color: var(--acc-prim);
+    margin-top: 18px;
+    font-style: normal;
+  }
+
+  /* responsive */
+  @media (max-width: 1100px) {
+    .arch, .playback-grid, .comparison-grid { grid-template-columns: 1fr; }
+    .prosumer-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .hero h1 { font-size: 38px; }
+    .hero-deco { display: none; }
+    section, .hero, header { padding-left: 24px; padding-right: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logomark">
+    <div class="glyph">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <circle cx="12" cy="12" r="2"/>
+        <circle cx="4"  cy="6"  r="1.5"/>
+        <circle cx="20" cy="6"  r="1.5"/>
+        <circle cx="4"  cy="18" r="1.5"/>
+        <circle cx="20" cy="18" r="1.5"/>
+        <line x1="5.3" y1="6.7"  x2="10.7" y2="11.3"/>
+        <line x1="18.7" y1="6.7" x2="13.3" y2="11.3"/>
+        <line x1="5.3"  y1="17.3" x2="10.7" y2="12.7"/>
+        <line x1="18.7" y1="17.3" x2="13.3" y2="12.7"/>
+      </svg>
+    </div>
+    <div class="text">
+      <div class="name">GRID<span>TRADE</span>RL</div>
+      <div class="sub">Multi-Agent DRL · P2P Energy Markets</div>
+    </div>
+  </div>
+  <div class="meta">
+    SEED <span>0x07</span> · 8 PROSUMERS · 350 EPISODES<br>
+    <span>RUN_2026·04·29</span> · MA-TD3 · CTDE
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-deco">
+    \ ENV · GridEnv  v1.0<br>
+    \ AGENT · MA-TD3<br>
+    \ MARKET · double auction<br>
+    \ HORIZON · 24 h
+  </div>
+  <div class="eyebrow">— a working simulation</div>
+  <h1>A multi-agent <em>deep reinforcement learning</em> framework for decentralized peer-to-peer energy trading in smart-grid prosumer networks.</h1>
+  <p class="lede">
+    Eight heterogeneous prosumers — half producer-leaning, half consumer-leaning — share a feeder served by a utility with time-of-use pricing.
+    Each agent runs an independent <code>actor</code> (decentralized at execution) and is jointly optimized by a centralized
+    twin critic with delayed policy updates and target smoothing — i.e. <code>MA-TD3</code> under the
+    CTDE paradigm. A double-auction market clears bids hourly. The framework, the trained policies, and a 30-day
+    evaluation are summarized below.
+  </p>
+</div>
+
+<!-- ── headline metrics ──────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/01</div>
+    <div class="section-title">Headline <em>results</em></div>
+    <div class="section-rule"></div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat">
+      <div class="stat-label">Net daily spend · MA-TD3</div>
+      <div class="stat-value pos" id="kpi-spend">$7.58</div>
+      <div class="stat-sub">vs <b>$13.22</b> with no trading · <b>−43%</b></div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">P2P share · trained policy</div>
+      <div class="stat-value" id="kpi-p2p" style="color: var(--acc-pv);">18.3%</div>
+      <div class="stat-sub">of all energy moves prosumer-to-prosumer</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Vs. greedy heuristic</div>
+      <div class="stat-value" id="kpi-vs-greedy" style="color: var(--acc-bat);">−24%</div>
+      <div class="stat-sub">spend reduction over rule-based baseline</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Training cost</div>
+      <div class="stat-value" id="kpi-time" style="color: var(--acc-grid);">224 s</div>
+      <div class="stat-sub"><b>350</b> episodes · pure NumPy · single core</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── architecture ──────────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/02</div>
+    <div class="section-title">Framework <em>architecture</em></div>
+    <div class="section-rule"></div>
+  </div>
+
+  <div class="arch">
+    <div class="arch-text">
+      <p>Each prosumer <strong>i</strong> observes a local 8-vector — hour-of-day (sin/cos), instantaneous PV, instantaneous load, battery state-of-charge, the two grid prices, and the mean community imbalance — and chooses a continuous 2-vector <code>(a_batt, a_trade) ∈ [-1,1]²</code>.</p>
+      <p>The first component dispatches the battery; the second sets price aggressiveness in the local market — low values undercut neighbors and almost always clear, high values hold out for the grid ceiling.</p>
+      <div class="formula">
+        <b>Actor</b> (decentralized):  πᵢ(oᵢ; θᵢ)  →  aᵢ<br>
+        <b>Critics</b> (centralized): Q¹ⱼ, Q²ⱼ ( {oₖ}, {aₖ} ; φⱼ )<br>
+        <b>Target</b>: y = r + γ · min(Q¹', Q²') ( s', π'(s')+ε̃ )<br>
+        <b>Policy</b>: ∇θᵢ J = 𝔼[ ∇aᵢ Q¹ⱼ · ∇θᵢ πᵢ ]    every 2 steps
+      </div>
+      <p>Training uses a shared replay buffer of joint transitions; execution is fully decentralized — at deployment each agent only needs its own observation. The market itself is a single-shot uniform-price double auction that clears once per hour.</p>
+    </div>
+
+    <div class="arch-svg">
+      <svg viewBox="0 0 500 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#7a8493"/>
+          </marker>
+          <marker id="arrTeal" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#5dcaa5"/>
+          </marker>
+        </defs>
+
+        <!-- environment box -->
+        <rect x="40" y="20" width="420" height="62" fill="none" stroke="#3a4452" stroke-dasharray="3 3"/>
+        <text x="50" y="40" fill="#7a8493" font-family="JetBrains Mono" font-size="10" letter-spacing="0.1em">ENVIRONMENT — GRIDENV</text>
+        <text x="50" y="60" fill="#b6bfcc" font-family="JetBrains Mono" font-size="11">PV · load · battery dyn · double-auction market</text>
+        <text x="50" y="74" fill="#525c6b" font-family="JetBrains Mono" font-size="10">8 prosumers · 24 h horizon · ToU tariff</text>
+
+        <!-- 4 actor boxes -->
+        <g font-family="JetBrains Mono" font-size="10" fill="#e8ecf2">
+          <rect x="40"  y="120" width="92" height="48" fill="#161b22" stroke="#5dcaa5"/>
+          <text x="86" y="138" text-anchor="middle">ACTOR π₁</text>
+          <text x="86" y="156" text-anchor="middle" fill="#7a8493" font-size="9">o₁ → a₁</text>
+
+          <rect x="148" y="120" width="92" height="48" fill="#161b22" stroke="#5dcaa5"/>
+          <text x="194" y="138" text-anchor="middle">ACTOR π₂</text>
+          <text x="194" y="156" text-anchor="middle" fill="#7a8493" font-size="9">o₂ → a₂</text>
+
+          <rect x="256" y="120" width="92" height="48" fill="#161b22" stroke="#5dcaa5"/>
+          <text x="302" y="138" text-anchor="middle">ACTOR π₃</text>
+          <text x="302" y="156" text-anchor="middle" fill="#7a8493" font-size="9">o₃ → a₃</text>
+
+          <text x="380" y="148" fill="#525c6b" font-size="14">···</text>
+
+          <rect x="404" y="120" width="56" height="48" fill="#161b22" stroke="#5dcaa5"/>
+          <text x="432" y="138" text-anchor="middle">πᴺ</text>
+          <text x="432" y="156" text-anchor="middle" fill="#7a8493" font-size="9">N=8</text>
+        </g>
+
+        <!-- env-to-actor arrows -->
+        <line x1="86"  y1="82" x2="86"  y2="118" stroke="#7a8493" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="194" y1="82" x2="194" y2="118" stroke="#7a8493" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="302" y1="82" x2="302" y2="118" stroke="#7a8493" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="432" y1="82" x2="432" y2="118" stroke="#7a8493" stroke-width="1" marker-end="url(#arr)"/>
+
+        <!-- actor-to-buffer arrows -->
+        <line x1="86"  y1="170" x2="200" y2="218" stroke="#5dcaa5" stroke-width="1" marker-end="url(#arrTeal)"/>
+        <line x1="194" y1="170" x2="232" y2="218" stroke="#5dcaa5" stroke-width="1" marker-end="url(#arrTeal)"/>
+        <line x1="302" y1="170" x2="268" y2="218" stroke="#5dcaa5" stroke-width="1" marker-end="url(#arrTeal)"/>
+        <line x1="432" y1="170" x2="300" y2="218" stroke="#5dcaa5" stroke-width="1" marker-end="url(#arrTeal)"/>
+
+        <!-- replay buffer -->
+        <rect x="180" y="220" width="140" height="36" fill="#1d242d" stroke="#7f77dd"/>
+        <text x="250" y="244" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#b6bfcc">REPLAY BUFFER</text>
+
+        <!-- centralized critics -->
+        <rect x="60"  y="285" width="170" height="56" fill="#161b22" stroke="#7f77dd"/>
+        <text x="145" y="306" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#e8ecf2">CRITIC Q¹ⱼ</text>
+        <text x="145" y="322" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7a8493">joint (o,a) · target Q¹′</text>
+        <text x="145" y="335" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7a8493">N agents · 8 critic pairs</text>
+
+        <rect x="270" y="285" width="170" height="56" fill="#161b22" stroke="#7f77dd"/>
+        <text x="355" y="306" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#e8ecf2">CRITIC Q²ⱼ</text>
+        <text x="355" y="322" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7a8493">target smoothing ε̃</text>
+        <text x="355" y="335" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7a8493">policy delay = 2</text>
+
+        <line x1="220" y1="256" x2="145" y2="283" stroke="#7f77dd" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="280" y1="256" x2="355" y2="283" stroke="#7f77dd" stroke-width="1" marker-end="url(#arr)"/>
+
+        <!-- legend -->
+        <g font-family="JetBrains Mono" font-size="9" fill="#7a8493">
+          <rect x="40" y="178" width="8" height="8" fill="none" stroke="#5dcaa5"/>
+          <text x="54" y="186">decentralized execution</text>
+          <rect x="280" y="178" width="8" height="8" fill="none" stroke="#7f77dd"/>
+          <text x="294" y="186">centralized training</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ── prosumer fleet ────────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/03</div>
+    <div class="section-title">Prosumer <em>fleet</em></div>
+    <div class="section-rule"></div>
+  </div>
+  <div class="prosumer-grid" id="prosumer-grid"></div>
+</section>
+
+<!-- ── 24h playback ──────────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/04</div>
+    <div class="section-title">Hour-by-hour <em>playback</em></div>
+    <div class="section-rule"></div>
+  </div>
+
+  <div class="playback-shell">
+    <div class="playback-controls">
+      <div class="policy-tabs" id="policy-tabs">
+        <button class="tab active policy-MATD3"   data-policy="MA-TD3">MA-TD3</button>
+        <button class="tab policy-Greedy"         data-policy="Greedy">GREEDY</button>
+        <button class="tab policy-NoTrade"        data-policy="No-Trade">NO-TRADE</button>
+      </div>
+
+      <button class="play-btn" id="play-btn" title="Play / pause">
+        <svg viewBox="0 0 16 16" id="play-icon" fill="currentColor">
+          <path d="M3 2 L13 8 L3 14 Z"/>
+        </svg>
+      </button>
+
+      <div class="hour-slider-wrap">
+        <input type="range" min="0" max="23" value="12" id="hour-slider">
+      </div>
+
+      <div class="clock" id="clock">12:00<span class="ampm">PM</span></div>
+    </div>
+
+    <div class="playback-grid">
+      <div class="play-left">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Market clearing — this hour</h3>
+            <div class="badge" id="trade-count">0 trades</div>
+          </div>
+          <svg id="network-svg" viewBox="0 0 600 320"></svg>
+          <div class="market-state">
+            <div class="ms-row"><span>Grid buy price</span> <span class="v" id="ms-buy">—</span></div>
+            <div class="ms-row"><span>Grid sell price</span> <span class="v" id="ms-sell">—</span></div>
+            <div class="ms-row"><span>P2P energy</span> <span class="v" id="ms-p2p">—</span></div>
+            <div class="ms-row"><span>Grid energy</span> <span class="v" id="ms-grid">—</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Cleared trades — bilateral</h3></div>
+          <table class="trade-table" id="trade-table">
+            <thead><tr><th>Hr</th><th>Seller</th><th></th><th>Buyer</th><th>kWh</th><th>Price</th></tr></thead>
+            <tbody id="trade-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="play-right">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>PV vs load · community total</h3>
+            <div class="badge" id="badge-net">—</div>
+          </div>
+          <div class="mini-chart-wrap"><canvas id="chart-pvload" role="img" aria-label="PV generation versus load over 24 hours"></canvas></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Grid prices · time-of-use</h3>
+          </div>
+          <div class="mini-chart-wrap"><canvas id="chart-prices" role="img" aria-label="Grid buy and sell prices across hours"></canvas></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Community battery SOC</h3>
+            <div class="badge" id="badge-soc">—</div>
+          </div>
+          <div class="mini-chart-wrap"><canvas id="chart-soc" role="img" aria-label="Average state of charge across batteries over 24 hours"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── comparison ────────────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/05</div>
+    <div class="section-title">Policy <em>comparison</em></div>
+    <div class="section-rule"></div>
+  </div>
+
+  <div class="comparison-grid">
+    <div class="panel">
+      <div class="panel-head"><h3>Net daily spend · 40-day mean</h3></div>
+      <div class="comp-chart-wrap"><canvas id="chart-spend" role="img" aria-label="Net daily spend by policy"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>P2P share of energy traded</h3></div>
+      <div class="comp-chart-wrap"><canvas id="chart-p2p" role="img" aria-label="P2P share by policy"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── learning curve ────────────────────────────────── -->
+<section>
+  <div class="section-head">
+    <div class="section-num">/06</div>
+    <div class="section-title">Learning <em>dynamics</em></div>
+    <div class="section-rule"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <h3>Daily reward · MA-TD3 training</h3>
+      <div class="badge">350 episodes</div>
+    </div>
+    <div class="lc-wrap"><canvas id="chart-lc" role="img" aria-label="Total daily reward across training episodes"></canvas></div>
+  </div>
+</section>
+
+<footer>
+  GRIDTRADERL · A WORKING REFERENCE IMPLEMENTATION<br>
+  <div class="links"><span>NETWORKS · NumPy MLP + Adam</span> · <span>AGENT · MA-TD3 / CTDE</span> · <span>MARKET · DOUBLE AUCTION</span></div>
+  <div class="sig">— end of run —</div>
+</footer>
+
+<script>
+const DATA = {"summary":{"config":{"n_agents":8,"episodes":350,"eval_days":40,"obs_dim":8,"act_dim":2,"seed":7},"prosumers":[{"id":0,"pv":7.062738666511668,"load":0.8588855203878303,"battery":10.0},{"id":1,"pv":6.063017974976479,"load":0.6200665139644902,"battery":13.5},{"id":2,"pv":7.6838836134906545,"load":0.5021061218262299,"battery":10.0},{"id":3,"pv":7.492673571880116,"load":0.6871739811374883,"battery":13.5},{"id":4,"pv":1.606064853638627,"load":1.3392128060503867,"battery":7.5},{"id":5,"pv":1.8901526117652931,"load":1.4522741294789765,"battery":0.0},{"id":6,"pv":2.1069947041489847,"load":1.6977501417171963,"battery":7.5},{"id":7,"pv":2.244358458882325,"load":1.6944800738409425,"battery":7.5}],"results":{"MA-TD3 (ours)":{"label":"MA-TD3 (ours)","mean_daily_reward":-7.854643766491901,"std_daily_reward":3.340175052972605,"p2p_total_kwh":45.148867100961425,"grid_total_kwh":201.41248597581205,"p2p_share":0.18311412773153918,"cost_total":19.276366236151876,"revenue_total":11.698290443602351,"hourly":{"0":{"p2p":0.7289909569546625,"grid":25.49265195744845,"cash":1.274632597872423,"soc":0.6892269311218217},"1":{"p2p":1.9481577641216195,"grid":2.1499115479839332,"cash":0.10749557739919668,"soc":0.10380503503246812},"2":{"p2p":0.9205961418489357,"grid":1.4178795058455245,"cash":-0.1985031308183734,"soc":0.0},"3":{"p2p":0.0,"grid":2.256543668233989,"cash":-0.3159161135527585,"soc":0.0},"4":{"p2p":0.0,"grid":2.2026886804294503,"cash":-0.30837641526012294,"soc":0.0},"5":{"p2p":0.0,"grid":2.932026365562529,"cash":-0.4104836911787541,"soc":0.0},"6":{"p2p":0.0,"grid":5.428473748106581,"cash":-0.7599863247349214,"soc":0.0},"7":{"p2p":4.496906211284353,"grid":3.0894254881425454,"cash":-0.43251956833995636,"soc":0.0},"8":{"p2p":7.8211429807135335,"grid":3.347706617756863,"cash":0.03423471857106112,"soc":0.07549968604114247},"9":{"p2p":4.2251622269297755,"grid":9.15469520240447,"cash":0.4577347601202236,"soc":0.2464569525213863},"10":{"p2p":2.0568389889212146,"grid":13.885155314983734,"cash":0.6942577657491869,"soc":0.542614828253132},"11":{"p2p":1.54998639439386,"grid":13.962194791357813,"cash":0.6981097395678906,"soc":1.0830528080959845},"12":{"p2p":0.7786622200868202,"grid":15.874120005004702,"cash":0.793706000250235,"soc":1.4417571324409653},"13":{"p2p":0.27504513142281806,"grid":18.037984201473975,"cash":0.9018992100736986,"soc":1.5181075213742237},"14":{"p2p":0.0016565702248418801,"grid":17.784330405477412,"cash":0.889216520273871,"soc":1.4247555269061227},"15":{"p2p":0.05449318103495082,"grid":14.758409777101386,"cash":0.7379204888550692,"soc":1.3106677138673297},"16":{"p2p":0.7138747227917508,"grid":9.09649970687673,"cash":0.45482498534383675,"soc":1.25},"17":{"p2p":5.643351527173872,"grid":1.12781224895592,"cash":0.04196903594024366,"soc":1.172210554930735},"18":{"p2p":6.722587000533875,"grid":7.165241928878883,"cash":-2.43618225581882,"soc":0.6461064220699552},"19":{"p2p":5.977491232944052,"grid":9.990192040889415,"cash":-3.3966652939024016,"soc":0.14970824794493878},"20":{"p2p":1.233923849580483,"grid":10.002456909928387,"cash":-3.400835349375653,"soc":4.163336342344337e-18},"21":{"p2p":0.0,"grid":6.443785143845316,"cash":-2.1908869489074068,"soc":0.0},"22":{"p2p":0.0,"grid":3.3468273693290285,"cash":-0.46855583170606396,"soc":0.0},"23":{"p2p":0.0,"grid":2.465473349794924,"cash":-0.3451662689712893,"soc":0.0}}},"Greedy":{"label":"Greedy","mean_daily_reward":-8.299438460055203,"std_daily_reward":3.0950818199737653,"p2p_total_kwh":28.399921556569325,"grid_total_kwh":250.58674475277945,"p2p_share":0.10179669850271139,"cost_total":22.10343170077541,"revenue_total":12.099997947325978,"hourly":{"0":{"p2p":0.0,"grid":19.00489338393043,"cash":-2.660685073750261,"soc":6.3245},"1":{"p2p":0.0,"grid":18.907248672093047,"cash":-2.647014814093027,"soc":8.30525},"2":{"p2p":0.0,"grid":2.263102901154771,"cash":-0.316834406161668,"soc":8.30525},"3":{"p2p":0.0,"grid":2.247982133592533,"cash":-0.3147174987029547,"soc":8.30525},"4":{"p2p":0.0,"grid":2.338435967870357,"cash":-0.32738103550184994,"soc":8.30525},"5":{"p2p":0.0,"grid":2.8849016836033554,"cash":-0.4038862357044698,"soc":8.30525},"6":{"p2p":0.0,"grid":5.444270081673035,"cash":-0.7621978114342249,"soc":8.30525},"7":{"p2p":3.951469137637008,"grid":3.376466966371665,"cash":-0.4684966109211123,"soc":8.30525},"8":{"p2p":6.534868443259038,"grid":3.2963042777207443,"cash":-0.008496109811735892,"soc":8.30525},"9":{"p2p":1.864917733190231,"grid":8.954723386313036,"cash":0.44773616931565174,"soc":8.30525},"10":{"p2p":0.08017589150509426,"grid":14.399960642560652,"cash":0.7199980321280328,"soc":8.30525},"11":{"p2p":0.024707408046985336,"grid":16.860414771822953,"cash":0.8430207385911475,"soc":8.30525},"12":{"p2p":0.0011416620653480146,"grid":17.265944374790266,"cash":0.8632972187395133,"soc":8.30525},"13":{"p2p":0.004114815500827837,"grid":16.948422754627536,"cash":0.8474211377313768,"soc":8.30525},"14":{"p2p":0.026634551462854428,"grid":15.214317046634637,"cash":0.760715852331732,"soc":8.30525},"15":{"p2p":0.05787105214399939,"grid":12.138229199182904,"cash":0.6069114599591452,"soc":8.30525},"16":{"p2p":0.8481621592227839,"grid":7.422223571056884,"cash":0.3711111785528441,"soc":8.30525},"17":{"p2p":1.5308406154905336,"grid":16.265114212774268,"cash":2.6024182740438837,"soc":6.110513157894731},"18":{"p2p":5.06810400926121,"grid":5.483283118651878,"cash":0.8773252989843009,"soc":3.9157763157894747},"19":{"p2p":8.406914077783405,"grid":2.9351451107693327,"cash":0.4696232177230935,"soc":1.7210394736842094},"20":{"p2p":0.0,"grid":11.208843675012496,"cash":-3.811006849504249,"soc":1.7210394736842094},"21":{"p2p":0.0,"grid":6.452917655421759,"cash":-2.193992002843398,"soc":1.7210394736842094},"22":{"p2p":0.0,"grid":20.114643936936723,"cash":-2.816050151171141,"soc":3.7017894736842125},"23":{"p2p":0.0,"grid":19.158955228214232,"cash":-2.682253731949994,"soc":5.682539473684214}}},"No-Trade":{"label":"No-Trade","mean_daily_reward":-13.220550376083462,"std_daily_reward":2.913260573728973,"p2p_total_kwh":0.0,"grid_total_kwh":219.77558912224572,"p2p_share":0.0,"cost_total":20.52118951531147,"revenue_total":7.300639139227964,"hourly":{"0":{"p2p":0.0,"grid":2.2288783689295615,"cash":-0.3120429716501386,"soc":4.34375},"1":{"p2p":0.0,"grid":2.1970318672388642,"cash":-0.30758446141344115,"soc":4.34375},"2":{"p2p":0.0,"grid":2.243982468097622,"cash":-0.3141575455336671,"soc":4.34375},"3":{"p2p":0.0,"grid":2.194806510911957,"cash":-0.30727291152767394,"soc":4.34375},"4":{"p2p":0.0,"grid":2.283911469610294,"cash":-0.3197476057454411,"soc":4.34375},"5":{"p2p":0.0,"grid":2.882093249135232,"cash":-0.40349305487893244,"soc":4.34375},"6":{"p2p":0.0,"grid":5.431696034621357,"cash":-0.7604374448469896,"soc":4.34375},"7":{"p2p":0.0,"grid":7.5495577979036455,"cash":-0.6079195014446895,"soc":4.34375},"8":{"p2p":0.0,"grid":10.492240553284827,"cash":-0.2255319732382139,"soc":4.34375},"9":{"p2p":0.0,"grid":12.27154805789134,"cash":0.44434139260202643,"soc":4.34375},"10":{"p2p":0.0,"grid":16.67043694845865,"cash":0.8316743199730874,"soc":4.34375},"11":{"p2p":0.0,"grid":18.942657154870975,"cash":0.9463797828514796,"soc":4.34375},"12":{"p2p":0.0,"grid":19.637158906591623,"cash":0.9818579453295804,"soc":4.34375},"13":{"p2p":0.0,"grid":19.001908539398066,"cash":0.9494481962981643,"soc":4.34375},"14":{"p2p":0.0,"grid":17.451918810456995,"cash":0.871850238169222,"soc":4.34375},"15":{"p2p":0.0,"grid":14.19948509626943,"cash":0.7038058942605464,"soc":4.34375},"16":{"p2p":0.0,"grid":9.405178853499953,"cash":0.39490091169274677,"soc":4.34375},"17":{"p2p":0.0,"grid":6.332387529542149,"cash":-0.5172834859370893,"soc":4.34375},"18":{"p2p":0.0,"grid":11.189739323817022,"cash":-3.8045113700977877,"soc":4.34375},"19":{"p2p":0.0,"grid":13.711323286134672,"cash":-4.661849917285787,"soc":4.34375},"20":{"p2p":0.0,"grid":11.155488173916615,"cash":-3.7928659791316486,"soc":4.34375},"21":{"p2p":0.0,"grid":6.439042087478659,"cash":-2.189274309742744,"soc":4.34375},"22":{"p2p":0.0,"grid":3.4173119999943777,"cash":-0.47842367999921287,"soc":4.34375},"23":{"p2p":0.0,"grid":2.4458060341918273,"cash":-0.3424128447868561,"soc":4.34375}}}}},"learning_curve":[{"episode":0,"noise":0.675,"total_reward":-14.177818031048815,"mean_reward":-1.772227253881102},{"episode":1,"noise":0.675,"total_reward":-17.089210221907518,"mean_reward":-2.1361512777384397},{"episode":2,"noise":0.675,"total_reward":-21.255841102345624,"mean_reward":-2.656980137793203},{"episode":3,"noise":0.675,"total_reward":-18.9701441510485,"mean_reward":-2.3712680188810626},{"episode":4,"noise":0.675,"total_reward":-21.927704618812722,"mean_reward":-2.7409630773515903},{"episode":5,"noise":0.675,"total_reward":-13.802586049615588,"mean_reward":-1.7253232562019485},{"episode":6,"noise":0.675,"total_reward":-15.32359543359281,"mean_reward":-1.9154494291991013},{"episode":7,"noise":0.675,"total_reward":-21.603292312808343,"mean_reward":-2.700411539101043},{"episode":8,"noise":0.675,"total_reward":-14.93039383953744,"mean_reward":-1.86629922994218},{"episode":9,"noise":0.675,"total_reward":-11.939462337256987,"mean_reward":-1.4924327921571234},{"episode":10,"noise":0.675,"total_reward":-14.182765893677278,"mean_reward":-1.7728457367096597},{"episode":11,"noise":0.675,"total_reward":-8.879976587904912,"mean_reward":-1.109997073488114},{"episode":12,"noise":0.675,"total_reward":-17.92259700648982,"mean_reward":-2.2403246258112275},{"episode":13,"noise":0.675,"total_reward":-11.135882840861385,"mean_reward":-1.391985355107673},{"episode":14,"noise":0.675,"total_reward":-11.383877460192421,"mean_reward":-1.4229846825240526},{"episode":15,"noise":0.675,"total_reward":-13.148979627522182,"mean_reward":-1.6436224534402728},{"episode":16,"noise":0.675,"total_reward":-16.31987082722566,"mean_reward":-2.0399838534032075},{"episode":17,"noise":0.675,"total_reward":-14.458047930990519,"mean_reward":-1.8072559913738149},{"episode":18,"noise":0.675,"total_reward":-14.803912012835243,"mean_reward":-1.8504890016044053},{"episode":19,"noise":0.675,"total_reward":-11.73647047009035,"mean_reward":-1.4670588087612937},{"episode":20,"noise":0.675,"total_reward":-12.717168736469633,"mean_reward":-1.589646092058704},{"episode":21,"noise":0.675,"total_reward":-20.470791844526445,"mean_reward":-2.5588489805658057},{"episode":22,"noise":0.675,"total_reward":-16.24600919010883,"mean_reward":-2.0307511487636036},{"episode":23,"noise":0.675,"total_reward":-10.331076433473024,"mean_reward":-1.291384554184128},{"episode":24,"noise":0.675,"total_reward":-12.352828940026477,"mean_reward":-1.5441036175033096},{"episode":25,"noise":0.45,"total_reward":-14.794579175251837,"mean_reward":-1.8493223969064796},{"episode":26,"noise":0.44873846153846153,"total_reward":-17.340915187471566,"mean_reward":-2.1676143984339458},{"episode":27,"noise":0.4474769230769231,"total_reward":-7.6586499848334135,"mean_reward":-0.9573312481041767},{"episode":28,"noise":0.4462153846153846,"total_reward":-9.462989783642836,"mean_reward":-1.1828737229553545},{"episode":29,"noise":0.44495384615384614,"total_reward":-8.653413033176115,"mean_reward":-1.0816766291470143},{"episode":30,"noise":0.4436923076923077,"total_reward":-9.383549227814523,"mean_reward":-1.1729436534768154},{"episode":31,"noise":0.44243076923076924,"total_reward":-5.798380445021703,"mean_reward":-0.7247975556277129},{"episode":32,"noise":0.44116923076923076,"total_reward":-17.357570788898595,"mean_reward":-2.1696963486123244},{"episode":33,"noise":0.43990769230769233,"total_reward":-10.605441821426862,"mean_reward":-1.3256802276783577},{"episode":34,"noise":0.43864615384615385,"total_reward":-9.043126626067243,"mean_reward":-1.1303908282584054},{"episode":35,"noise":0.43738461538461537,"total_reward":-15.64866664031784,"mean_reward":-1.95608333003973},{"episode":36,"noise":0.43612307692307695,"total_reward":-16.502064068659593,"mean_reward":-2.062758008582449},{"episode":37,"noise":0.43486153846153847,"total_reward":-17.213093338271776,"mean_reward":-2.151636667283972},{"episode":38,"noise":0.4336,"total_reward":-10.407354190894416,"mean_reward":-1.300919273861802},{"episode":39,"noise":0.43233846153846156,"total_reward":-15.816815303416625,"mean_reward":-1.9771019129270782},{"episode":40,"noise":0.4310769230769231,"total_reward":-14.200505757126052,"mean_reward":-1.7750632196407565},{"episode":41,"noise":0.4298153846153846,"total_reward":-16.69890873923972,"mean_reward":-2.087363592404965},{"episode":42,"noise":0.4285538461538462,"total_reward":-12.726884727048192,"mean_reward":-1.590860590881024},{"episode":43,"noise":0.4272923076923077,"total_reward":-14.0693647682705,"mean_reward":-1.7586705960338125},{"episode":44,"noise":0.4260307692307692,"total_reward":-13.500286676289,"mean_reward":-1.687535834536125},{"episode":45,"noise":0.4247692307692308,"total_reward":-16.351356312713044,"mean_reward":-2.0439195390891305},{"episode":46,"noise":0.4235076923076923,"total_reward":-16.945509692625123,"mean_reward":-2.1181887115781404},{"episode":47,"noise":0.4222461538461538,"total_reward":-10.494074622318525,"mean_reward":-1.3117593277898156},{"episode":48,"noise":0.4209846153846154,"total_reward":-9.262783921095838,"mean_reward":-1.1578479901369798},{"episode":49,"noise":0.4197230769230769,"total_reward":-14.03249793384123,"mean_reward":-1.7540622417301537},{"episode":50,"noise":0.41846153846153844,"total_reward":-14.778956969190181,"mean_reward":-1.8473696211487727},{"episode":51,"noise":0.4172,"total_reward":-12.424371897972806,"mean_reward":-1.5530464872466008},{"episode":52,"noise":0.41593846153846153,"total_reward":-17.543595334067184,"mean_reward":-2.192949416758398},{"episode":53,"noise":0.4146769230769231,"total_reward":-14.320667133463246,"mean_reward":-1.7900833916829058},{"episode":54,"noise":0.41341538461538463,"total_reward":-16.10773381007671,"mean_reward":-2.0134667262595887},{"episode":55,"noise":0.41215384615384615,"total_reward":-8.377672848906172,"mean_reward":-1.0472091061132716},{"episode":56,"noise":0.4108923076923077,"total_reward":-13.618504178928763,"mean_reward":-1.7023130223660954},{"episode":57,"noise":0.40963076923076924,"total_reward":-12.688428958790912,"mean_reward":-1.586053619848864},{"episode":58,"noise":0.40836923076923076,"total_reward":-15.425524019541278,"mean_reward":-1.9281905024426598},{"episode":59,"noise":0.40710769230769234,"total_reward":-9.369111857541451,"mean_reward":-1.1711389821926814},{"episode":60,"noise":0.40584615384615386,"total_reward":-8.096563022800755,"mean_reward":-1.0120703778500943},{"episode":61,"noise":0.4045846153846154,"total_reward":-16.920765158002073,"mean_reward":-2.115095644750259},{"episode":62,"noise":0.40332307692307695,"total_reward":-14.54960219317664,"mean_reward":-1.81870027414708},{"episode":63,"noise":0.40206153846153847,"total_reward":-16.40135320210149,"mean_reward":-2.050169150262686},{"episode":64,"noise":0.4008,"total_reward":-15.94685692204964,"mean_reward":-1.993357115256205},{"episode":65,"noise":0.39953846153846156,"total_reward":-13.009336806782303,"mean_reward":-1.6261671008477878},{"episode":66,"noise":0.3982769230769231,"total_reward":-16.598633133842466,"mean_reward":-2.074829141730308},{"episode":67,"noise":0.3970153846153846,"total_reward":-8.445537372564319,"mean_reward":-1.0556921715705399},{"episode":68,"noise":0.3957538461538462,"total_reward":-13.174214454381447,"mean_reward":-1.646776806797681},{"episode":69,"noise":0.3944923076923077,"total_reward":-10.58910153977145,"mean_reward":-1.3236376924714313},{"episode":70,"noise":0.3932307692307692,"total_reward":-15.990726144819032,"mean_reward":-1.998840768102379},{"episode":71,"noise":0.3919692307692308,"total_reward":-8.509910388086759,"mean_reward":-1.0637387985108449},{"episode":72,"noise":0.3907076923076923,"total_reward":-12.544811455047267,"mean_reward":-1.5681014318809083},{"episode":73,"noise":0.38944615384615383,"total_reward":-14.145374560391945,"mean_reward":-1.768171820048993},{"episode":74,"noise":0.3881846153846154,"total_reward":-13.077408726318538,"mean_reward":-1.6346760907898172},{"episode":75,"noise":0.3869230769230769,"total_reward":-10.59438479475098,"mean_reward":-1.3242980993438724},{"episode":76,"noise":0.3856615384615385,"total_reward":-9.55188996319749,"mean_reward":-1.1939862453996863},{"episode":77,"noise":0.3844,"total_reward":-13.493401005796917,"mean_reward":-1.6866751257246146},{"episode":78,"noise":0.38313846153846154,"total_reward":-12.192290264370888,"mean_reward":-1.524036283046361},{"episode":79,"noise":0.3818769230769231,"total_reward":-15.158706260695807,"mean_reward":-1.8948382825869758},{"episode":80,"noise":0.38061538461538463,"total_reward":-15.278191102037377,"mean_reward":-1.9097738877546722},{"episode":81,"noise":0.37935384615384615,"total_reward":-8.995399645102625,"mean_reward":-1.124424955637828},{"episode":82,"noise":0.3780923076923077,"total_reward":-16.681011777287456,"mean_reward":-2.085126472160932},{"episode":83,"noise":0.37683076923076925,"total_reward":-9.677281644652833,"mean_reward":-1.2096602055816041},{"episode":84,"noise":0.37556923076923077,"total_reward":-13.178685828483474,"mean_reward":-1.6473357285604342},{"episode":85,"noise":0.37430769230769234,"total_reward":-7.655972203424051,"mean_reward":-0.9569965254280064},{"episode":86,"noise":0.37304615384615386,"total_reward":-13.92114126288128,"mean_reward":-1.74014265786016},{"episode":87,"noise":0.3717846153846154,"total_reward":-8.20788218318232,"mean_reward":-1.02598527289779},{"episode":88,"noise":0.37052307692307695,"total_reward":-9.371965156408727,"mean_reward":-1.171495644551091},{"episode":89,"noise":0.3692615384615385,"total_reward":-14.387237408852508,"mean_reward":-1.7984046761065635},{"episode":90,"noise":0.368,"total_reward":-8.710647223158183,"mean_reward":-1.088830902894773},{"episode":91,"noise":0.36673846153846157,"total_reward":-13.672471384514767,"mean_reward":-1.7090589230643458},{"episode":92,"noise":0.3654769230769231,"total_reward":-15.87360808399749,"mean_reward":-1.9842010104996863},{"episode":93,"noise":0.3642153846153846,"total_reward":-11.48058218718602,"mean_reward":-1.4350727733982525},{"episode":94,"noise":0.3629538461538462,"total_reward":-17.072025519819007,"mean_reward":-2.134003189977376},{"episode":95,"noise":0.3616923076923077,"total_reward":-11.102308067067874,"mean_reward":-1.3877885083834842},{"episode":96,"noise":0.3604307692307692,"total_reward":-13.632616932078642,"mean_reward":-1.7040771165098303},{"episode":97,"noise":0.3591692307692308,"total_reward":-17.18838730812691,"mean_reward":-2.1485484135158637},{"episode":98,"noise":0.3579076923076923,"total_reward":-15.400981455656156,"mean_reward":-1.9251226819570195},{"episode":99,"noise":0.35664615384615383,"total_reward":-16.682794325328185,"mean_reward":-2.085349290666023},{"episode":100,"noise":0.3553846153846154,"total_reward":-14.214926422750016,"mean_reward":-1.776865802843752},{"episode":101,"noise":0.35412307692307693,"total_reward":-12.502790602874999,"mean_reward":-1.5628488253593749},{"episode":102,"noise":0.35286153846153845,"total_reward":-14.18682039265151,"mean_reward":-1.7733525490814388},{"episode":103,"noise":0.3516,"total_reward":-16.021034487493385,"mean_reward":-2.002629310936673},{"episode":104,"noise":0.35033846153846154,"total_reward":-8.51223777642653,"mean_reward":-1.0640297220533161},{"episode":105,"noise":0.34907692307692306,"total_reward":-17.498184601195952,"mean_reward":-2.187273075149494},{"episode":106,"noise":0.34781538461538464,"total_reward":-16.369835062601464,"mean_reward":-2.046229382825183},{"episode":107,"noise":0.34655384615384616,"total_reward":-9.021969269041342,"mean_reward":-1.1277461586301678},{"episode":108,"noise":0.3452923076923077,"total_reward":-11.153533175562504,"mean_reward":-1.394191646945313},{"episode":109,"noise":0.34403076923076925,"total_reward":-13.912460136044785,"mean_reward":-1.7390575170055982},{"episode":110,"noise":0.34276923076923077,"total_reward":-16.957010125654413,"mean_reward":-2.1196262657068017},{"episode":111,"noise":0.3415076923076923,"total_reward":-16.85349285228601,"mean_reward":-2.1066866065357512},{"episode":112,"noise":0.34024615384615386,"total_reward":-16.858826758519903,"mean_reward":-2.107353344814988},{"episode":113,"noise":0.3389846153846154,"total_reward":-8.620838951242188,"mean_reward":-1.0776048689052735},{"episode":114,"noise":0.3377230769230769,"total_reward":-10.777997736635761,"mean_reward":-1.3472497170794702},{"episode":115,"noise":0.3364615384615385,"total_reward":-9.904612727963103,"mean_reward":-1.238076590995388},{"episode":116,"noise":0.3352,"total_reward":-13.046784298791469,"mean_reward":-1.6308480373489336},{"episode":117,"noise":0.3339384615384615,"total_reward":-11.866860003254736,"mean_reward":-1.483357500406842},{"episode":118,"noise":0.3326769230769231,"total_reward":-17.291333798402366,"mean_reward":-2.161416724800296},{"episode":119,"noise":0.3314153846153846,"total_reward":-17.189160106494224,"mean_reward":-2.148645013311778},{"episode":120,"noise":0.33015384615384613,"total_reward":-13.173715853763145,"mean_reward":-1.6467144817203931},{"episode":121,"noise":0.3288923076923077,"total_reward":-8.264513510658269,"mean_reward":-1.0330641888322836},{"episode":122,"noise":0.3276307692307692,"total_reward":-16.618728590057632,"mean_reward":-2.077341073757204},{"episode":123,"noise":0.32636923076923074,"total_reward":-11.971689555790668,"mean_reward":-1.4964611944738335},{"episode":124,"noise":0.3251076923076923,"total_reward":-12.38519470918627,"mean_reward":-1.5481493386482839},{"episode":125,"noise":0.32384615384615384,"total_reward":-15.457324936205639,"mean_reward":-1.9321656170257049},{"episode":126,"noise":0.32258461538461536,"total_reward":-9.745269555884146,"mean_reward":-1.2181586944855183},{"episode":127,"noise":0.32132307692307693,"total_reward":-17.257855555387003,"mean_reward":-2.1572319444233754},{"episode":128,"noise":0.32006153846153845,"total_reward":-9.525766235560202,"mean_reward":-1.1907207794450252},{"episode":129,"noise":0.3188,"total_reward":-8.950361246911505,"mean_reward":-1.1187951558639382},{"episode":130,"noise":0.31753846153846155,"total_reward":-14.233547187224374,"mean_reward":-1.7791933984030468},{"episode":131,"noise":0.3162769230769231,"total_reward":-7.856172732070285,"mean_reward":-0.9820215915087857},{"episode":132,"noise":0.3150153846153846,"total_reward":-8.701831572027427,"mean_reward":-1.0877289465034283},{"episode":133,"noise":0.31375384615384616,"total_reward":-11.64499810050862,"mean_reward":-1.4556247625635774},{"episode":134,"noise":0.3124923076923077,"total_reward":-9.292797799449085,"mean_reward":-1.1615997249311356},{"episode":135,"noise":0.3112307692307692,"total_reward":-11.709155672852281,"mean_reward":-1.4636444591065352},{"episode":136,"noise":0.3099692307692308,"total_reward":-10.487945258819444,"mean_reward":-1.3109931573524305},{"episode":137,"noise":0.30870769230769235,"total_reward":-9.701645039070522,"mean_reward":-1.2127056298838153},{"episode":138,"noise":0.3074461538461538,"total_reward":-11.2568336582087,"mean_reward":-1.4071042072760875},{"episode":139,"noise":0.3061846153846154,"total_reward":-10.478662844686237,"mean_reward":-1.3098328555857797},{"episode":140,"noise":0.3049230769230769,"total_reward":-14.661275704810487,"mean_reward":-1.832659463101311},{"episode":141,"noise":0.3036615384615385,"total_reward":-8.111911255260384,"mean_reward":-1.013988906907548},{"episode":142,"noise":0.3024,"total_reward":-10.36578782015676,"mean_reward":-1.295723477519595},{"episode":143,"noise":0.3011384615384616,"total_reward":-17.684617401690897,"mean_reward":-2.210577175211362},{"episode":144,"noise":0.29987692307692304,"total_reward":-8.629649575282356,"mean_reward":-1.0787061969102945},{"episode":145,"noise":0.2986153846153846,"total_reward":-10.044175900925596,"mean_reward":-1.2555219876156996},{"episode":146,"noise":0.2973538461538462,"total_reward":-16.572711940031418,"mean_reward":-2.0715889925039273},{"episode":147,"noise":0.2960923076923077,"total_reward":-16.309076403153675,"mean_reward":-2.0386345503942094},{"episode":148,"noise":0.29483076923076923,"total_reward":-16.561926882858035,"mean_reward":-2.0702408603572544},{"episode":149,"noise":0.2935692307692308,"total_reward":-9.015309781620623,"mean_reward":-1.1269137227025778},{"episode":150,"noise":0.29230769230769227,"total_reward":-9.504575707381107,"mean_reward":-1.1880719634226384},{"episode":151,"noise":0.29104615384615384,"total_reward":-17.750141060060628,"mean_reward":-2.2187676325075785},{"episode":152,"noise":0.2897846153846154,"total_reward":-14.227723861364334,"mean_reward":-1.7784654826705417},{"episode":153,"noise":0.2885230769230769,"total_reward":-16.570163020130313,"mean_reward":-2.071270377516289},{"episode":154,"noise":0.28726153846153846,"total_reward":-13.198969408879398,"mean_reward":-1.6498711761099247},{"episode":155,"noise":0.286,"total_reward":-14.76770194220031,"mean_reward":-1.8459627427750387},{"episode":156,"noise":0.28473846153846155,"total_reward":-9.533858509280527,"mean_reward":-1.191732313660066},{"episode":157,"noise":0.28347692307692307,"total_reward":-8.858855060418827,"mean_reward":-1.1073568825523534},{"episode":158,"noise":0.28221538461538465,"total_reward":-8.919938451609578,"mean_reward":-1.1149923064511973},{"episode":159,"noise":0.2809538461538461,"total_reward":-10.311470415999896,"mean_reward":-1.288933801999987},{"episode":160,"noise":0.2796923076923077,"total_reward":-14.591946363832813,"mean_reward":-1.8239932954791016},{"episode":161,"noise":0.27843076923076926,"total_reward":-17.424922036575477,"mean_reward":-2.1781152545719347},{"episode":162,"noise":0.2771692307692308,"total_reward":-10.044600580950771,"mean_reward":-1.2555750726188464},{"episode":163,"noise":0.2759076923076923,"total_reward":-10.631899754144248,"mean_reward":-1.328987469268031},{"episode":164,"noise":0.2746461538461539,"total_reward":-17.076134364765156,"mean_reward":-2.1345167955956446},{"episode":165,"noise":0.27338461538461534,"total_reward":-9.926588549649889,"mean_reward":-1.2408235687062361},{"episode":166,"noise":0.2721230769230769,"total_reward":-8.95393251687224,"mean_reward":-1.11924156460903},{"episode":167,"noise":0.2708615384615385,"total_reward":-8.586878742374466,"mean_reward":-1.0733598427968083},{"episode":168,"noise":0.2696,"total_reward":-10.775397926735149,"mean_reward":-1.3469247408418936},{"episode":169,"noise":0.2683384615384615,"total_reward":-14.196375608790385,"mean_reward":-1.7745469510987981},{"episode":170,"noise":0.2670769230769231,"total_reward":-11.586594139101772,"mean_reward":-1.4483242673877215},{"episode":171,"noise":0.2658153846153846,"total_reward":-17.35612666774231,"mean_reward":-2.1695158334677886},{"episode":172,"noise":0.26455384615384614,"total_reward":-10.24732090119375,"mean_reward":-1.2809151126492186},{"episode":173,"noise":0.2632923076923077,"total_reward":-9.380184315577239,"mean_reward":-1.1725230394471549},{"episode":174,"noise":0.26203076923076923,"total_reward":-13.172729602928603,"mean_reward":-1.6465912003660754},{"episode":175,"noise":0.26076923076923075,"total_reward":-9.047910294471036,"mean_reward":-1.1309887868088795},{"episode":176,"noise":0.25950769230769233,"total_reward":-10.625495366624376,"mean_reward":-1.328186920828047},{"episode":177,"noise":0.25824615384615385,"total_reward":-8.629502394108819,"mean_reward":-1.0786877992636024},{"episode":178,"noise":0.25698461538461537,"total_reward":-10.336742064336757,"mean_reward":-1.2920927580420947},{"episode":179,"noise":0.25572307692307694,"total_reward":-15.402104297412897,"mean_reward":-1.9252630371766122},{"episode":180,"noise":0.2544615384615384,"total_reward":-16.39413673717469,"mean_reward":-2.0492670921468363},{"episode":181,"noise":0.2532,"total_reward":-11.698237395427569,"mean_reward":-1.462279674428446},{"episode":182,"noise":0.25193846153846156,"total_reward":-16.830665340766245,"mean_reward":-2.1038331675957807},{"episode":183,"noise":0.2506769230769231,"total_reward":-8.267074511992627,"mean_reward":-1.0333843139990784},{"episode":184,"noise":0.2494153846153846,"total_reward":-9.53672076685585,"mean_reward":-1.1920900958569813},{"episode":185,"noise":0.24815384615384614,"total_reward":-14.129464119802215,"mean_reward":-1.7661830149752769},{"episode":186,"noise":0.2468923076923077,"total_reward":-8.538422245844611,"mean_reward":-1.0673027807305764},{"episode":187,"noise":0.24563076923076924,"total_reward":-8.76279918070265,"mean_reward":-1.0953498975878313},{"episode":188,"noise":0.24436923076923078,"total_reward":-17.103904629374217,"mean_reward":-2.137988078671777},{"episode":189,"noise":0.24310769230769233,"total_reward":-11.442516935682153,"mean_reward":-1.4303146169602692},{"episode":190,"noise":0.24184615384615385,"total_reward":-8.680721232763323,"mean_reward":-1.0850901540954154},{"episode":191,"noise":0.2405846153846154,"total_reward":-16.328841810402785,"mean_reward":-2.041105226300348},{"episode":192,"noise":0.23932307692307692,"total_reward":-17.17725247846689,"mean_reward":-2.1471565598083613},{"episode":193,"noise":0.23806153846153846,"total_reward":-8.437124454012894,"mean_reward":-1.0546405567516117},{"episode":194,"noise":0.23679999999999998,"total_reward":-13.132362489035753,"mean_reward":-1.641545311129469},{"episode":195,"noise":0.23553846153846153,"total_reward":-11.631720884698513,"mean_reward":-1.4539651105873141},{"episode":196,"noise":0.23427692307692305,"total_reward":-13.552022707642843,"mean_reward":-1.6940028384553554},{"episode":197,"noise":0.2330153846153846,"total_reward":-10.47290181165428,"mean_reward":-1.309112726456785},{"episode":198,"noise":0.23175384615384617,"total_reward":-11.818690127367084,"mean_reward":-1.4773362659208855},{"episode":199,"noise":0.2304923076923077,"total_reward":-16.440912539135503,"mean_reward":-2.055114067391938},{"episode":200,"noise":0.22923076923076924,"total_reward":-15.635792865859608,"mean_reward":-1.954474108232451},{"episode":201,"noise":0.22796923076923076,"total_reward":-8.563108707207522,"mean_reward":-1.0703885884009403},{"episode":202,"noise":0.2267076923076923,"total_reward":-8.117998159526858,"mean_reward":-1.0147497699408572},{"episode":203,"noise":0.22544615384615382,"total_reward":-15.593095933902594,"mean_reward":-1.9491369917378243},{"episode":204,"noise":0.22418461538461537,"total_reward":-16.95899017442406,"mean_reward":-2.1198737718030074},{"episode":205,"noise":0.2229230769230769,"total_reward":-15.142592919651786,"mean_reward":-1.8928241149564733},{"episode":206,"noise":0.22166153846153844,"total_reward":-15.91752520578336,"mean_reward":-1.98969065072292},{"episode":207,"noise":0.22039999999999998,"total_reward":-9.66523742780065,"mean_reward":-1.2081546784750812},{"episode":208,"noise":0.21913846153846156,"total_reward":-12.29842965575845,"mean_reward":-1.5373037069698063},{"episode":209,"noise":0.21787692307692308,"total_reward":-16.245829610796598,"mean_reward":-2.0307287013495747},{"episode":210,"noise":0.21661538461538463,"total_reward":-8.986568341327716,"mean_reward":-1.1233210426659646},{"episode":211,"noise":0.21535384615384615,"total_reward":-8.749486941695771,"mean_reward":-1.0936858677119714},{"episode":212,"noise":0.2140923076923077,"total_reward":-8.912131447974136,"mean_reward":-1.114016430996767},{"episode":213,"noise":0.2128307692307692,"total_reward":-17.26999952040995,"mean_reward":-2.1587499400512438},{"episode":214,"noise":0.21156923076923076,"total_reward":-12.346849420445881,"mean_reward":-1.5433561775557352},{"episode":215,"noise":0.21030769230769228,"total_reward":-9.294791756402017,"mean_reward":-1.161848969550252},{"episode":216,"noise":0.20904615384615383,"total_reward":-17.400322021470174,"mean_reward":-2.1750402526837718},{"episode":217,"noise":0.20778461538461535,"total_reward":-15.40677436146692,"mean_reward":-1.925846795183365},{"episode":218,"noise":0.20652307692307692,"total_reward":-11.523635868116786,"mean_reward":-1.4404544835145983},{"episode":219,"noise":0.20526153846153847,"total_reward":-12.453639376031768,"mean_reward":-1.556704922003971},{"episode":220,"noise":0.20400000000000001,"total_reward":-11.388462386728317,"mean_reward":-1.4235577983410397},{"episode":221,"noise":0.20273846153846153,"total_reward":-8.91072765172565,"mean_reward":-1.1138409564657064},{"episode":222,"noise":0.20147692307692308,"total_reward":-12.950923014577668,"mean_reward":-1.6188653768222085},{"episode":223,"noise":0.2002153846153846,"total_reward":-7.988297704229616,"mean_reward":-0.998537213028702},{"episode":224,"noise":0.19895384615384615,"total_reward":-8.740500061996997,"mean_reward":-1.0925625077496246},{"episode":225,"noise":0.19769230769230767,"total_reward":-17.0094627719091,"mean_reward":-2.1261828464886374},{"episode":226,"noise":0.1964307692307692,"total_reward":-10.844414665143328,"mean_reward":-1.355551833142916},{"episode":227,"noise":0.19516923076923076,"total_reward":-8.662719839025815,"mean_reward":-1.0828399798782269},{"episode":228,"noise":0.19390769230769234,"total_reward":-6.129754691347605,"mean_reward":-0.7662193364184506},{"episode":229,"noise":0.19264615384615386,"total_reward":-13.254724109416946,"mean_reward":-1.6568405136771183},{"episode":230,"noise":0.19138461538461538,"total_reward":-12.339952304969922,"mean_reward":-1.5424940381212402},{"episode":231,"noise":0.1901230769230769,"total_reward":-14.793303353004147,"mean_reward":-1.8491629191255183},{"episode":232,"noise":0.18886153846153847,"total_reward":-14.189565315704701,"mean_reward":-1.7736956644630877},{"episode":233,"noise":0.1876,"total_reward":-9.891562208795346,"mean_reward":-1.2364452760994182},{"episode":234,"noise":0.1863384615384615,"total_reward":-16.508799275685742,"mean_reward":-2.063599909460718},{"episode":235,"noise":0.18507692307692303,"total_reward":-12.007800910640853,"mean_reward":-1.5009751138301066},{"episode":236,"noise":0.1838153846153846,"total_reward":-14.34842966131523,"mean_reward":-1.7935537076644037},{"episode":237,"noise":0.18255384615384618,"total_reward":-12.567752488794904,"mean_reward":-1.570969061099363},{"episode":238,"noise":0.1812923076923077,"total_reward":-13.441139352334815,"mean_reward":-1.680142419041852},{"episode":239,"noise":0.18003076923076922,"total_reward":-7.2759070508349115,"mean_reward":-0.9094883813543639},{"episode":240,"noise":0.1787692307692308,"total_reward":-15.97700403329055,"mean_reward":-1.9971255041613187},{"episode":241,"noise":0.1775076923076923,"total_reward":-15.711759737502637,"mean_reward":-1.9639699671878297},{"episode":242,"noise":0.17624615384615383,"total_reward":-15.226796389113108,"mean_reward":-1.9033495486391385},{"episode":243,"noise":0.17498461538461535,"total_reward":-16.778445755946752,"mean_reward":-2.097305719493344},{"episode":244,"noise":0.17372307692307692,"total_reward":-13.689155759754504,"mean_reward":-1.711144469969313},{"episode":245,"noise":0.17246153846153844,"total_reward":-15.02270675172594,"mean_reward":-1.8778383439657425},{"episode":246,"noise":0.17119999999999996,"total_reward":-7.133043002557729,"mean_reward":-0.8916303753197161},{"episode":247,"noise":0.16993846153846154,"total_reward":-15.595962528625801,"mean_reward":-1.9494953160782251},{"episode":248,"noise":0.16867692307692306,"total_reward":-12.813937694162872,"mean_reward":-1.601742211770359},{"episode":249,"noise":0.16741538461538463,"total_reward":-13.499320654494493,"mean_reward":-1.6874150818118117},{"episode":250,"noise":0.16615384615384615,"total_reward":-14.443016448503034,"mean_reward":-1.8053770560628792},{"episode":251,"noise":0.16489230769230767,"total_reward":-7.503473006533108,"mean_reward":-0.9379341258166385},{"episode":252,"noise":0.1636307692307692,"total_reward":-6.6126478418046295,"mean_reward":-0.8265809802255787},{"episode":253,"noise":0.16236923076923077,"total_reward":-13.290194219155712,"mean_reward":-1.661274277394464},{"episode":254,"noise":0.16110769230769229,"total_reward":-10.858664886949446,"mean_reward":-1.3573331108686808},{"episode":255,"noise":0.1598461538461538,"total_reward":-7.62283335444052,"mean_reward":-0.952854169305065},{"episode":256,"noise":0.15858461538461538,"total_reward":-15.674217639840963,"mean_reward":-1.9592772049801204},{"episode":257,"noise":0.15732307692307695,"total_reward":-11.665429635256892,"mean_reward":-1.4581787044071115},{"episode":258,"noise":0.15606153846153847,"total_reward":-14.942184897849371,"mean_reward":-1.8677731122311714},{"episode":259,"noise":0.1548,"total_reward":-14.79388490791828,"mean_reward":-1.849235613489785},{"episode":260,"noise":0.1535384615384615,"total_reward":-13.124988591751483,"mean_reward":-1.6406235739689354},{"episode":261,"noise":0.1522769230769231,"total_reward":-14.444146408437993,"mean_reward":-1.805518301054749},{"episode":262,"noise":0.1510153846153846,"total_reward":-14.644844315180412,"mean_reward":-1.8306055393975516},{"episode":263,"noise":0.14975384615384613,"total_reward":-15.714620555859566,"mean_reward":-1.9643275694824458},{"episode":264,"noise":0.14849230769230765,"total_reward":-12.97243346626506,"mean_reward":-1.6215541832831326},{"episode":265,"noise":0.14723076923076922,"total_reward":-14.118740741401513,"mean_reward":-1.7648425926751892},{"episode":266,"noise":0.14596923076923074,"total_reward":-14.624776695888343,"mean_reward":-1.828097086986043},{"episode":267,"noise":0.14470769230769231,"total_reward":-14.590584561302085,"mean_reward":-1.8238230701627607},{"episode":268,"noise":0.14344615384615383,"total_reward":-14.132681475851607,"mean_reward":-1.7665851844814509},{"episode":269,"noise":0.1421846153846154,"total_reward":-10.952847005722322,"mean_reward":-1.3691058757152903},{"episode":270,"noise":0.14092307692307693,"total_reward":-13.810847472434927,"mean_reward":-1.726355934054366},{"episode":271,"noise":0.13966153846153845,"total_reward":-7.011845600756208,"mean_reward":-0.876480700094526},{"episode":272,"noise":0.13839999999999997,"total_reward":-10.067097648863252,"mean_reward":-1.2583872061079064},{"episode":273,"noise":0.13713846153846154,"total_reward":-7.072085825214024,"mean_reward":-0.884010728151753},{"episode":274,"noise":0.13587692307692306,"total_reward":-6.84840330507522,"mean_reward":-0.8560504131344026},{"episode":275,"noise":0.13461538461538458,"total_reward":-7.178323172549812,"mean_reward":-0.8972903965687264},{"episode":276,"noise":0.1333538461538461,"total_reward":-13.72289115150705,"mean_reward":-1.7153613939383812},{"episode":277,"noise":0.13209230769230768,"total_reward":-7.242796930904477,"mean_reward":-0.9053496163630597},{"episode":278,"noise":0.13083076923076925,"total_reward":-15.36696389311514,"mean_reward":-1.9208704866393924},{"episode":279,"noise":0.12956923076923077,"total_reward":-8.389013731990646,"mean_reward":-1.0486267164988308},{"episode":280,"noise":0.1283076923076923,"total_reward":-9.008265466837706,"mean_reward":-1.1260331833547133},{"episode":281,"noise":0.1270461538461538,"total_reward":-16.253738118056734,"mean_reward":-2.031717264757092},{"episode":282,"noise":0.12578461538461538,"total_reward":-12.289822376992335,"mean_reward":-1.536227797124042},{"episode":283,"noise":0.1245230769230769,"total_reward":-10.614981138112851,"mean_reward":-1.3268726422641064},{"episode":284,"noise":0.12326153846153842,"total_reward":-7.246138425974393,"mean_reward":-0.9057673032467991},{"episode":285,"noise":0.12199999999999994,"total_reward":-13.683708650851479,"mean_reward":-1.7104635813564348},{"episode":286,"noise":0.12073846153846157,"total_reward":-7.737814161687349,"mean_reward":-0.9672267702109186},{"episode":287,"noise":0.11947692307692309,"total_reward":-8.347556089904003,"mean_reward":-1.0434445112380004},{"episode":288,"noise":0.11821538461538461,"total_reward":-10.76738218958555,"mean_reward":-1.3459227736981938},{"episode":289,"noise":0.11695384615384613,"total_reward":-10.321788754241547,"mean_reward":-1.2902235942801934},{"episode":290,"noise":0.1156923076923077,"total_reward":-15.161882847109116,"mean_reward":-1.8952353558886395},{"episode":291,"noise":0.11443076923076922,"total_reward":-14.964025320524227,"mean_reward":-1.8705031650655284},{"episode":292,"noise":0.11316923076923074,"total_reward":-12.975071096264292,"mean_reward":-1.6218838870330365},{"episode":293,"noise":0.11190769230769226,"total_reward":-9.739917921085759,"mean_reward":-1.2174897401357199},{"episode":294,"noise":0.11064615384615384,"total_reward":-7.496366197215538,"mean_reward":-0.9370457746519423},{"episode":295,"noise":0.10938461538461536,"total_reward":-14.081165394288378,"mean_reward":-1.7601456742860473},{"episode":296,"noise":0.10812307692307693,"total_reward":-10.689978023766965,"mean_reward":-1.3362472529708707},{"episode":297,"noise":0.10686153846153845,"total_reward":-10.597621136444422,"mean_reward":-1.3247026420555528},{"episode":298,"noise":0.10559999999999997,"total_reward":-7.005868037194355,"mean_reward":-0.8757335046492943},{"episode":299,"noise":0.10433846153846155,"total_reward":-8.876487398749404,"mean_reward":-1.1095609248436755},{"episode":300,"noise":0.10307692307692307,"total_reward":-6.2242042407327505,"mean_reward":-0.7780255300915938},{"episode":301,"noise":0.10181538461538459,"total_reward":-11.688688577933561,"mean_reward":-1.4610860722416952},{"episode":302,"noise":0.10055384615384616,"total_reward":-6.309160831938566,"mean_reward":-0.7886451039923208},{"episode":303,"noise":0.09929230769230768,"total_reward":-10.24024393207431,"mean_reward":-1.2800304915092888},{"episode":304,"noise":0.0980307692307692,"total_reward":-12.541357940079799,"mean_reward":-1.5676697425099748},{"episode":305,"noise":0.09676923076923072,"total_reward":-6.786218608218551,"mean_reward":-0.8482773260273189},{"episode":306,"noise":0.0955076923076923,"total_reward":-9.408521961234882,"mean_reward":-1.1760652451543603},{"episode":307,"noise":0.09424615384615387,"total_reward":-8.998467895244834,"mean_reward":-1.1248084869056043},{"episode":308,"noise":0.09298461538461539,"total_reward":-5.05681440959982,"mean_reward":-0.6321018011999775},{"episode":309,"noise":0.09172307692307691,"total_reward":-15.1108756997547,"mean_reward":-1.8888594624693376},{"episode":310,"noise":0.09046153846153843,"total_reward":-11.497687425148708,"mean_reward":-1.4372109281435885},{"episode":311,"noise":0.0892,"total_reward":-5.779584224930664,"mean_reward":-0.722448028116333},{"episode":312,"noise":0.08793846153846152,"total_reward":-7.865379559707237,"mean_reward":-0.9831724449634046},{"episode":313,"noise":0.08667692307692304,"total_reward":-5.200163735757805,"mean_reward":-0.6500204669697256},{"episode":314,"noise":0.08541538461538456,"total_reward":-13.768602186159642,"mean_reward":-1.7210752732699552},{"episode":315,"noise":0.08415384615384613,"total_reward":-5.275315390750336,"mean_reward":-0.659414423843792},{"episode":316,"noise":0.08289230769230771,"total_reward":-13.632572462090204,"mean_reward":-1.7040715577612755},{"episode":317,"noise":0.08163076923076923,"total_reward":-9.303507595051887,"mean_reward":-1.1629384493814858},{"episode":318,"noise":0.08036923076923075,"total_reward":-10.9017812620712,"mean_reward":-1.3627226577589},{"episode":319,"noise":0.07910769230769232,"total_reward":-13.732271207002256,"mean_reward":-1.716533900875282},{"episode":320,"noise":0.07784615384615384,"total_reward":-4.340557822415807,"mean_reward":-0.5425697278019759},{"episode":321,"noise":0.07658461538461536,"total_reward":-12.384078642213472,"mean_reward":-1.548009830276684},{"episode":322,"noise":0.07532307692307688,"total_reward":-7.562407942792779,"mean_reward":-0.9453009928490974},{"episode":323,"noise":0.07406153846153846,"total_reward":-9.088200444112594,"mean_reward":-1.1360250555140743},{"episode":324,"noise":0.07279999999999998,"total_reward":-12.198308332723208,"mean_reward":-1.524788541590401},{"episode":325,"noise":0.0715384615384615,"total_reward":-13.256551346410763,"mean_reward":-1.6570689183013454},{"episode":326,"noise":0.07027692307692307,"total_reward":-12.13177624059664,"mean_reward":-1.51647203007458},{"episode":327,"noise":0.06901538461538459,"total_reward":-9.983526550847483,"mean_reward":-1.2479408188559353},{"episode":328,"noise":0.06775384615384616,"total_reward":-6.501727653560902,"mean_reward":-0.8127159566951128},{"episode":329,"noise":0.06649230769230768,"total_reward":-5.719129080747347,"mean_reward":-0.7148911350934184},{"episode":330,"noise":0.0652307692307692,"total_reward":-5.372252115586015,"mean_reward":-0.6715315144482519},{"episode":331,"noise":0.06396923076923072,"total_reward":-5.011185154271244,"mean_reward":-0.6263981442839055},{"episode":332,"noise":0.0627076923076923,"total_reward":-12.215499643068782,"mean_reward":-1.5269374553835977},{"episode":333,"noise":0.06144615384615382,"total_reward":-8.101942958353817,"mean_reward":-1.0127428697942271},{"episode":334,"noise":0.060184615384615336,"total_reward":-9.460367283885965,"mean_reward":-1.1825459104857456},{"episode":335,"noise":0.058923076923076856,"total_reward":-10.934287851201375,"mean_reward":-1.366785981400172},{"episode":336,"noise":0.057661538461538486,"total_reward":-13.031956415482739,"mean_reward":-1.6289945519353424},{"episode":337,"noise":0.056400000000000006,"total_reward":-13.270417430979302,"mean_reward":-1.6588021788724128},{"episode":338,"noise":0.055138461538461525,"total_reward":-10.835628469016317,"mean_reward":-1.3544535586270396},{"episode":339,"noise":0.053876923076923044,"total_reward":-12.206276797042896,"mean_reward":-1.525784599630362},{"episode":340,"noise":0.05261538461538462,"total_reward":-6.469873619524725,"mean_reward":-0.8087342024405906},{"episode":341,"noise":0.05135384615384614,"total_reward":-10.018207845389556,"mean_reward":-1.2522759806736945},{"episode":342,"noise":0.05009230769230766,"total_reward":-4.736440928735361,"mean_reward":-0.5920551160919201},{"episode":343,"noise":0.04883076923076918,"total_reward":-12.567888855235006,"mean_reward":-1.5709861069043758},{"episode":344,"noise":0.04756923076923075,"total_reward":-11.706029374149193,"mean_reward":-1.463253671768649},{"episode":345,"noise":0.04630769230769227,"total_reward":-11.230069451124304,"mean_reward":-1.403758681390538},{"episode":346,"noise":0.04504615384615385,"total_reward":-3.4401875718926664,"mean_reward":-0.4300234464865833},{"episode":347,"noise":0.043784615384615366,"total_reward":-13.196702288014285,"mean_reward":-1.6495877860017856},{"episode":348,"noise":0.042523076923076886,"total_reward":-7.38912204461962,"mean_reward":-0.9236402555774526},{"episode":349,"noise":0.04126153846153846,"total_reward":-8.864540223856045,"mean_reward":-1.1080675279820056}],"sample_days":{"MA-TD3":[{"hour":0,"buy_price":0.14,"sell_price":0.05,"p2p":0.5417367588523917,"grid":25.66273574622903,"pv":0.0,"load":2.112089793587754,"soc_mean":0.06947443211818509,"cash":1.2831367873114516,"trades":[{"buyer":5,"seller":2,"qty":0.27086837942619585,"price":0.05539656660554164}]},{"hour":1,"buy_price":0.14,"sell_price":0.05,"p2p":1.1461718074172451,"grid":2.6698014834774266,"pv":0.0,"load":2.2619779708918983,"soc_mean":0.0053665790493665055,"cash":0.13349007417387132,"trades":[{"buyer":4,"seller":0,"qty":0.24664168937979125,"price":0.0834392074046392},{"buyer":5,"seller":0,"qty":0.2974085179633501,"price":0.05134384864088162},{"buyer":5,"seller":3,"qty":0.0290356963654812,"price":0.05134384864143557}]},{"hour":2,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.2774513772286777,"pv":0.0,"load":2.5833463830425685,"soc_mean":0.0,"cash":-0.3188431928120149,"trades":[]},{"hour":3,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":1.8104791700671807,"pv":0.0,"load":1.8104791700671807,"soc_mean":0.0,"cash":-0.2534670838094053,"trades":[]},{"hour":4,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.4583595583201623,"pv":0.0,"load":2.4583595583201623,"soc_mean":0.0,"cash":-0.34417033816482273,"trades":[]},{"hour":5,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":3.045920868859323,"pv":0.0,"load":3.045920868859323,"soc_mean":0.0,"cash":-0.4264289216403052,"trades":[]},{"hour":6,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":5.364966122072222,"pv":0.0,"load":5.364966122072222,"soc_mean":0.0,"cash":-0.7510952570901112,"trades":[]},{"hour":7,"buy_price":0.14,"sell_price":0.05,"p2p":5.394989928786192,"grid":2.407683946793019,"pv":7.095667048243086,"load":9.503350995036104,"soc_mean":0.0,"cash":-0.3370757525510226,"trades":[{"buyer":6,"seller":2,"qty":0.9351268529186738,"price":0.09499999762879147},{"buyer":6,"seller":0,"qty":0.3913921689943046,"price":0.09500029961235047},{"buyer":6,"seller":1,"qty":0.11809962289788711,"price":0.09500121210683743},{"buyer":7,"seller":1,"qty":0.602548392749051,"price":0.09500119873600876},{"buyer":7,"seller":3,"qty":0.6503279268331796,"price":0.11720273100709515}]},{"hour":8,"buy_price":0.14,"sell_price":0.05,"p2p":8.540080271312585,"grid":3.4166400994097503,"pv":13.498527775822556,"load":9.024257340419254,"soc_mean":0.016745813653231207,"cash":0.1708320049704875,"trades":[{"buyer":7,"seller":2,"qty":0.6423324833755377,"price":0.09499999945071672},{"buyer":6,"seller":2,"qty":0.9415660105359374,"price":0.09499999911112231},{"buyer":4,"seller":2,"qty":0.8038119585795072,"price":0.09499032184494346},{"buyer":4,"seller":0,"qty":0.9361370418832393,"price":0.09499034901006709},{"buyer":5,"seller":0,"qty":0.6628075797754509,"price":0.09498060806354612},{"buyer":5,"seller":1,"qty":0.2833850615066199,"price":0.09498061211444639}]},{"hour":9,"buy_price":0.22,"sell_price":0.05,"p2p":3.1294588836061026,"grid":11.176728703815595,"pv":18.195027005156597,"load":5.448420141360257,"soc_mean":0.041602217852926344,"cash":0.5588364351907797,"trades":[{"buyer":4,"seller":2,"qty":1.4567297791324376,"price":0.13489047156905828},{"buyer":6,"seller":2,"qty":0.08010199611793656,"price":0.13453556339045086},{"buyer":5,"seller":2,"qty":0.027897666552677225,"price":0.12379716864160861}]},{"hour":10,"buy_price":0.22,"sell_price":0.05,"p2p":2.486432711136173,"grid":18.663875682266497,"pv":23.05637502731023,"load":2.4640690475772953,"soc_mean":0.07159613341168744,"cash":0.933193784113325,"trades":[{"buyer":4,"seller":2,"qty":1.2432163555680864,"price":0.12456378373250254}]},{"hour":11,"buy_price":0.22,"sell_price":0.05,"p2p":1.3601158245138505,"grid":16.674214163709912,"pv":24.222261087251642,"load":2.3266220783039366,"soc_mean":0.13850091974879328,"cash":0.8337107081854958,"trades":[{"buyer":4,"seller":0,"qty":0.6800579122569252,"price":0.0874004285275799}]},{"hour":12,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":17.156467074951223,"pv":23.22041754866581,"load":2.448721780793467,"soc_mean":0.17927099032111515,"cash":0.8578233537475611,"trades":[]},{"hour":13,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":20.358573888974142,"pv":23.44529175380225,"load":2.679024481481217,"soc_mean":0.17276056931071554,"cash":1.0179286944487071,"trades":[]},{"hour":14,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":21.931555469874873,"pv":22.691101518414374,"load":2.6859100581974955,"soc_mean":0.13896470949215417,"cash":1.0965777734937439,"trades":[]},{"hour":15,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":16.556583864692094,"pv":18.33974328483319,"load":2.5791478611938867,"soc_mean":0.125,"cash":0.8278291932346046,"trades":[]},{"hour":16,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":11.655860754889279,"pv":15.098120995268811,"load":3.442260240379534,"soc_mean":0.125,"cash":0.5827930377444639,"trades":[]},{"hour":17,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":6.20577599186659,"grid":1.4001897889999877,"pv":8.008991783943241,"load":6.608801994943253,"soc_mean":0.125,"cash":0.22403036623999817,"trades":[{"buyer":5,"seller":0,"qty":0.7270072201406741,"price":0.2499986834120869},{"buyer":6,"seller":0,"qty":0.1764612354281755,"price":0.24999853510904008},{"buyer":6,"seller":3,"qty":0.6426349607912072,"price":0.24999853519762058},{"buyer":7,"seller":3,"qty":0.5609167596522742,"price":0.24999800838643485},{"buyer":7,"seller":2,"qty":0.40804159580838717,"price":0.2543599520959571},{"buyer":4,"seller":2,"qty":0.5878262241125765,"price":0.25404995899043986}]},{"hour":18,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":6.668335769407383,"grid":6.90977983089148,"pv":0.0,"load":10.908821873853626,"soc_mean":0.07238102575049807,"cash":-2.3493251425031034,"trades":[{"buyer":6,"seller":2,"qty":2.014036453043282,"price":0.31339483074024477},{"buyer":3,"seller":2,"qty":0.9298996990698638,"price":0.3133947655590681},{"buyer":5,"seller":2,"qty":0.39023173259054533,"price":0.31335899943538537}]},{"hour":19,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":6.4109571184297565,"grid":9.325480198465216,"pv":0.0,"load":13.325248267286128,"soc_mean":0.01975249852917028,"cash":-3.170663267478174,"trades":[{"buyer":6,"seller":2,"qty":2.3353471648132897,"price":0.3399462124868008},{"buyer":3,"seller":2,"qty":0.8701313944015885,"price":0.33994620212528703}]},{"hour":20,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":1.7682637742225003,"grid":9.654706649209125,"pv":0.0,"load":11.155896537426067,"soc_mean":2.7755575615628915e-18,"cash":-3.282600260731103,"trades":[{"buyer":6,"seller":2,"qty":0.8841318871112501,"price":0.33999971819505337}]},{"hour":21,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":6.635560810512546,"pv":0.0,"load":6.635560810512546,"soc_mean":0.0,"cash":-2.2560906755742653,"trades":[]},{"hour":22,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":3.237421024797454,"pv":0.0,"load":3.237421024797454,"soc_mean":0.0,"cash":-0.45323894347164356,"trades":[]},{"hour":23,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.5101732090656514,"pv":0.0,"load":2.5101732090656514,"soc_mean":0.0,"cash":-0.35142424926919114,"trades":[]}],"Greedy":[{"hour":0,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":19.333973284232805,"pv":0.0,"load":2.6539732842328054,"soc_mean":0.637,"cash":-2.706756259792593,"trades":[]},{"hour":1,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":18.60896946006131,"pv":0.0,"load":1.9289694600613094,"soc_mean":0.8365,"cash":-2.6052557244085834,"trades":[]},{"hour":2,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.150395185247083,"pv":0.0,"load":2.150395185247083,"soc_mean":0.8365,"cash":-0.30105532593459167,"trades":[]},{"hour":3,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.3164412650869504,"pv":0.0,"load":2.3164412650869504,"soc_mean":0.8365,"cash":-0.3243017771121731,"trades":[]},{"hour":4,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.061023375738674,"pv":0.0,"load":2.061023375738674,"soc_mean":0.8365,"cash":-0.2885432726034144,"trades":[]},{"hour":5,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.3791256545480772,"pv":0.0,"load":2.3791256545480772,"soc_mean":0.8365,"cash":-0.3330775916367308,"trades":[]},{"hour":6,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":5.098032724775135,"pv":0.0,"load":5.098032724775135,"soc_mean":0.8365,"cash":-0.7137245814685189,"trades":[]},{"hour":7,"buy_price":0.14,"sell_price":0.05,"p2p":0.9468816387550922,"grid":5.126569216724445,"pv":4.01981207398518,"load":9.146381290709625,"soc_mean":0.8365,"cash":-0.7177196903414224,"trades":[{"buyer":4,"seller":0,"qty":0.02491953428338356,"price":0.09500000000000001},{"buyer":4,"seller":1,"qty":0.006683097558656148,"price":0.09500000000000001},{"buyer":4,"seller":2,"qty":0.4025462150594378,"price":0.09500000000000001},{"buyer":4,"seller":3,"qty":0.03929197247606864,"price":0.09500000000000001}]},{"hour":8,"buy_price":0.14,"sell_price":0.05,"p2p":6.815359607989153,"grid":1.930180712404074,"pv":7.835148771764947,"load":9.76532948416902,"soc_mean":0.8365,"cash":-0.2702252997365704,"trades":[{"buyer":4,"seller":0,"qty":0.7530609473288257,"price":0.09500000000000001},{"buyer":4,"seller":1,"qty":0.3376307150240534,"price":0.09500000000000001},{"buyer":5,"seller":1,"qty":0.26642340861199,"price":0.09500000000000001},{"buyer":5,"seller":2,"qty":0.976850400077745,"price":0.09500000000000001},{"buyer":6,"seller":2,"qty":0.23461874642837566,"price":0.09500000000000001},{"buyer":6,"seller":3,"qty":0.839095586523587,"price":0.09500000000000001}]},{"hour":9,"buy_price":0.22,"sell_price":0.05,"p2p":3.194228307437193,"grid":4.799743894225712,"pv":10.049538154497945,"load":5.2497942602722345,"soc_mean":0.8365,"cash":0.23998719471128566,"trades":[{"buyer":4,"seller":0,"qty":0.19175972408426445,"price":0.135},{"buyer":5,"seller":0,"qty":0.3514721984497532,"price":0.135},{"buyer":6,"seller":0,"qty":0.46718172126181745,"price":0.135},{"buyer":7,"seller":0,"qty":0.48638296003082104,"price":0.135},{"buyer":7,"seller":1,"qty":0.1003175498919403,"price":0.135}]},{"hour":10,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":9.023331885451018,"pv":12.340277081006182,"load":3.3169451955551628,"soc_mean":0.8365,"cash":0.45116659427255096,"trades":[]},{"hour":11,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":10.261962447569177,"pv":12.510347948487818,"load":2.2483855009186398,"soc_mean":0.8365,"cash":0.5130981223784589,"trades":[]},{"hour":12,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":11.756757395574919,"pv":13.520177772735584,"load":1.763420377160666,"soc_mean":0.8365,"cash":0.587837869778746,"trades":[]},{"hour":13,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":10.196824925785403,"pv":12.282236916382512,"load":2.08541199059711,"soc_mean":0.8365,"cash":0.5098412462892701,"trades":[]},{"hour":14,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":9.938905788622229,"pv":12.106183157941842,"load":2.1672773693196152,"soc_mean":0.8365,"cash":0.49694528943111144,"trades":[]},{"hour":15,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":7.095725096720432,"pv":9.528894147106575,"load":2.4331690503861427,"soc_mean":0.8365,"cash":0.35478625483602166,"trades":[]},{"hour":16,"buy_price":0.22,"sell_price":0.05,"p2p":1.8114577595652623,"grid":4.661339414921768,"pv":8.12917137223371,"load":3.467831957311943,"soc_mean":0.8365,"cash":0.23306697074608843,"trades":[{"buyer":4,"seller":0,"qty":0.053014390323578964,"price":0.135},{"buyer":5,"seller":0,"qty":0.31857200479505665,"price":0.135},{"buyer":6,"seller":0,"qty":0.20917008714304497,"price":0.135},{"buyer":7,"seller":0,"qty":0.3249723975209506,"price":0.135}]},{"hour":17,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":1.4827803917786482,"grid":14.300022862426488,"pv":4.054447855899928,"load":6.434424993473439,"soc_mean":0.6154473684210526,"cash":2.2880036579882392,"trades":[{"buyer":5,"seller":0,"qty":0.7413901958893241,"price":0.25}]},{"hour":18,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":4.938083593863137,"grid":5.518921595630779,"pv":0.0,"load":11.16107840436922,"soc_mean":0.39439473684210524,"cash":0.8830274553009249,"trades":[{"buyer":5,"seller":0,"qty":1.2758591202745833,"price":0.25},{"buyer":5,"seller":1,"qty":0.5946078947672684,"price":0.25},{"buyer":6,"seller":1,"qty":0.292201123417581,"price":0.25},{"buyer":7,"seller":1,"qty":0.3063736584721357,"price":0.25}]},{"hour":19,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":8.018745708989584,"grid":3.2063567406371707,"pv":0.0,"load":13.473643259362829,"soc_mean":0.17334210526315788,"cash":0.5130170785019474,"trades":[{"buyer":4,"seller":0,"qty":0.13119653707949497,"price":0.25},{"buyer":5,"seller":0,"qty":0.942516297869161,"price":0.25},{"buyer":5,"seller":1,"qty":1.315311341730556,"price":0.25},{"buyer":6,"seller":1,"qty":0.7547248800968713,"price":0.25},{"buyer":7,"seller":1,"qty":0.2328376648333046,"price":0.25},{"buyer":7,"seller":2,"qty":0.6327861328854041,"price":0.25}]},{"hour":20,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":10.780873434033708,"pv":0.0,"load":10.780873434033708,"soc_mean":0.17334210526315788,"cash":-3.6654969675714613,"trades":[]},{"hour":21,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":6.653242276162104,"pv":0.0,"load":6.653242276162104,"soc_mean":0.17334210526315788,"cash":-2.2621023738951154,"trades":[]},{"hour":22,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":20.32483992198514,"pv":0.0,"load":3.644839921985142,"soc_mean":0.37284210526315786,"cash":-2.8454775890779205,"trades":[]},{"hour":23,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":19.144986425326913,"pv":0.0,"load":2.4649864253269103,"soc_mean":0.5723421052631578,"cash":-2.6802980995457677,"trades":[]}],"No-Trade":[{"hour":0,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.424208259493561,"pv":0.0,"load":2.424208259493561,"soc_mean":0.4375,"cash":-0.3393891563290986,"trades":[]},{"hour":1,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":1.7279618391691278,"pv":0.0,"load":1.7279618391691278,"soc_mean":0.4375,"cash":-0.24191465748367794,"trades":[]},{"hour":2,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":1.8659907127185749,"pv":0.0,"load":1.8659907127185749,"soc_mean":0.4375,"cash":-0.2612386997806005,"trades":[]},{"hour":3,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":1.9649469130500488,"pv":0.0,"load":1.9649469130500488,"soc_mean":0.4375,"cash":-0.27509256782700686,"trades":[]},{"hour":4,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.0471406495398914,"pv":0.0,"load":2.0471406495398914,"soc_mean":0.4375,"cash":-0.2865996909355849,"trades":[]},{"hour":5,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":3.0950405215046954,"pv":0.0,"load":3.0950405215046954,"soc_mean":0.4375,"cash":-0.43330567301065737,"trades":[]},{"hour":6,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":5.318003295559844,"pv":0.0,"load":5.318003295559844,"soc_mean":0.4375,"cash":-0.7445204613783782,"trades":[]},{"hour":7,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":7.5650838064579435,"pv":6.620173473366308,"load":9.532836523837947,"soc_mean":0.4375,"cash":-0.6171317610854132,"trades":[]},{"hour":8,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":10.90786129806453,"pv":11.805048934727857,"load":10.199099425148857,"soc_mean":0.4375,"cash":-0.33828855500289884,"trades":[]},{"hour":9,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":10.630275941228076,"pv":15.771579851449376,"load":5.226319914656505,"soc_mean":0.4375,"cash":0.5200366364626509,"trades":[]},{"hour":10,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":16.627876179802414,"pv":19.753593142067874,"load":3.1257169622654626,"soc_mean":0.4375,"cash":0.8313938089901207,"trades":[]},{"hour":11,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":17.36787779735012,"pv":20.2119816629569,"load":2.8441038656067836,"soc_mean":0.4375,"cash":0.868393889867506,"trades":[]},{"hour":12,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":21.72698625482072,"pv":23.866964302065824,"load":2.139978047245105,"soc_mean":0.4375,"cash":1.086349312741036,"trades":[]},{"hour":13,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":18.194820698235304,"pv":20.820635705397954,"load":2.625815007162652,"soc_mean":0.4375,"cash":0.9097410349117652,"trades":[]},{"hour":14,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":16.523152089728377,"pv":18.66591737609264,"load":2.1427652863642637,"soc_mean":0.4375,"cash":0.826157604486419,"trades":[]},{"hour":15,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":14.039143519966554,"pv":16.572996642537554,"load":2.5338531225709984,"soc_mean":0.4375,"cash":0.7019571759983279,"trades":[]},{"hour":16,"buy_price":0.22,"sell_price":0.05,"p2p":0.0,"grid":9.179595501857513,"pv":11.846192152831794,"load":3.1563530934218225,"soc_mean":0.4375,"cash":0.3928626553624575,"trades":[]},{"hour":17,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":6.554499587364027,"pv":6.503020674470994,"load":6.622440732195023,"soc_mean":0.4375,"cash":-0.6197599772937696,"trades":[]},{"hour":18,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":11.142060239052281,"pv":0.0,"load":11.142060239052281,"soc_mean":0.4375,"cash":-3.7883004812777763,"trades":[]},{"hour":19,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":13.262679401421071,"pv":0.0,"load":13.262679401421071,"soc_mean":0.4375,"cash":-4.509310996483164,"trades":[]},{"hour":20,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":10.862523152612154,"pv":0.0,"load":10.862523152612154,"soc_mean":0.4375,"cash":-3.6932578718881324,"trades":[]},{"hour":21,"buy_price":0.34,"sell_price":0.16000000000000003,"p2p":0.0,"grid":6.506382106208323,"pv":0.0,"load":6.506382106208323,"soc_mean":0.4375,"cash":-2.21216991611083,"trades":[]},{"hour":22,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":3.3414924644974144,"pv":0.0,"load":3.3414924644974144,"soc_mean":0.4375,"cash":-0.4678089450296381,"trades":[]},{"hour":23,"buy_price":0.14,"sell_price":0.05,"p2p":0.0,"grid":2.898609189946941,"pv":0.0,"load":2.898609189946941,"soc_mean":0.4375,"cash":-0.40580528659257176,"trades":[]}]}};
+
+/* ──────────────────────────────────────────────────────── */
+/* shared chart defaults                                    */
+const FONT = '"JetBrains Mono", monospace';
+Chart.defaults.font.family = FONT;
+Chart.defaults.color = '#7a8493';
+Chart.defaults.borderColor = 'rgba(122,132,147,0.15)';
+Chart.defaults.elements.line.tension = 0.32;
+Chart.defaults.elements.point.radius = 0;
+Chart.defaults.plugins.legend.display = false;
+
+const COLORS = {
+  prim: '#5dcaa5', primDim: '#1d9e75',
+  warn: '#f0997b', warnDim: '#d85a30',
+  mute: '#888780', muteDim: '#5f5e5a',
+  pv:   '#efad27',
+  bat:  '#7f77dd',
+  grid: '#4a90c0',
+  text0: '#e8ecf2', text1: '#b6bfcc', text2: '#7a8493', text3: '#525c6b',
+  bg1: '#0f1318', bg2: '#161b22',
+  gridLine: 'rgba(122,132,147,0.08)',
+};
+
+const POLICY_COLOR = {
+  'MA-TD3':   COLORS.prim,
+  'Greedy':   COLORS.warn,
+  'No-Trade': COLORS.mute,
+};
+
+/* ──────────────────────────────────────────────────────── */
+/* prosumer cards                                           */
+function renderProsumers() {
+  const grid = document.getElementById('prosumer-grid');
+  const ps = DATA.summary.prosumers;
+  ps.forEach(p => {
+    const isProducer = p.pv > 4.5;
+    const role = isProducer ? 'PRODUCER' : 'CONSUMER';
+    const cls = isProducer ? 'producer' : 'consumer';
+    const card = document.createElement('div');
+    card.className = 'prosumer ' + cls;
+    card.innerHTML = `
+      <div class="pid">PROSUMER #${String(p.id).padStart(2,'0')}</div>
+      <div class="role">${role}</div>
+      <div class="specs">
+        <div class="spec"><span class="k">PV</span><span class="v">${p.pv.toFixed(1)} kWp</span></div>
+        <div class="spec"><span class="k">Load ×</span><span class="v">${p.load.toFixed(2)}</span></div>
+        <div class="spec"><span class="k">Battery</span><span class="v">${p.battery.toFixed(1)} kWh</span></div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+renderProsumers();
+
+/* ──────────────────────────────────────────────────────── */
+/* playback state                                           */
+let currentPolicy = 'MA-TD3';
+let currentHour = 12;
+let playing = false;
+let playTimer = null;
+
+const tabs = document.querySelectorAll('#policy-tabs .tab');
+tabs.forEach(t => t.addEventListener('click', () => {
+  tabs.forEach(x => {
+    x.classList.remove('active');
+    x.classList.remove('policy-MATD3','policy-Greedy','policy-NoTrade');
+  });
+  t.classList.add('active');
+  const slug = t.dataset.policy === 'MA-TD3' ? 'policy-MATD3'
+              : t.dataset.policy === 'Greedy' ? 'policy-Greedy' : 'policy-NoTrade';
+  t.classList.add(slug);
+  currentPolicy = t.dataset.policy;
+  refreshAll();
+}));
+// Re-apply tab color classes on load
+document.querySelector('.tab.active').classList.add('policy-MATD3');
+
+const slider = document.getElementById('hour-slider');
+slider.addEventListener('input', e => {
+  currentHour = +e.target.value;
+  if (playing) togglePlay();
+  refreshAll();
+});
+
+const playBtn = document.getElementById('play-btn');
+const playIcon = document.getElementById('play-icon');
+function togglePlay() {
+  playing = !playing;
+  if (playing) {
+    playIcon.innerHTML = '<rect x="3" y="3" width="3.5" height="10"/><rect x="9.5" y="3" width="3.5" height="10"/>';
+    playTimer = setInterval(() => {
+      currentHour = (currentHour + 1) % 24;
+      slider.value = currentHour;
+      refreshAll();
+    }, 600);
+  } else {
+    playIcon.innerHTML = '<path d="M3 2 L13 8 L3 14 Z"/>';
+    clearInterval(playTimer);
+  }
+}
+playBtn.addEventListener('click', togglePlay);
+
+function fmtClock(h) {
+  const ampm = h < 12 ? 'AM' : 'PM';
+  let dh = h % 12; if (dh === 0) dh = 12;
+  return `${String(dh).padStart(2,'0')}:00<span class="ampm">${ampm}</span>`;
+}
+
+/* ──────────────────────────────────────────────────────── */
+/* network SVG — sellers ring (top) → buyers ring (bot)     */
+function renderNetwork() {
+  const svg = document.getElementById('network-svg');
+  const day = DATA.sample_days[currentPolicy];
+  const cur = day[currentHour];
+  const trades = cur.trades || [];
+
+  // Find which prosumers were sellers / buyers this hour
+  const sellers = new Set();
+  const buyers  = new Set();
+  trades.forEach(t => { sellers.add(t.seller); buyers.add(t.buyer); });
+
+  const N = DATA.summary.prosumers.length;
+  // layout: producers (id 0–3) on top, consumers (id 4–7) on bottom
+  const positions = {};
+  for (let i = 0; i < N; i++) {
+    if (i < N/2) {
+      positions[i] = { x: 70 + i * (460 / (N/2 - 1)), y: 60, role: 'producer' };
+    } else {
+      positions[i] = { x: 70 + (i - N/2) * (460 / (N/2 - 1)), y: 260, role: 'consumer' };
+    }
+  }
+
+  let html = '';
+  // grid line decoration
+  for (let g = 0; g < 12; g++) {
+    html += `<line x1="0" y1="${30 + g*22}" x2="600" y2="${30 + g*22}" stroke="${COLORS.gridLine}" stroke-width="0.5"/>`;
+  }
+
+  // utility node
+  html += `<g>
+    <rect x="540" y="150" width="40" height="20" fill="none" stroke="${COLORS.text3}" stroke-dasharray="2 2"/>
+    <text x="560" y="164" text-anchor="middle" font-family="${FONT}" font-size="9" fill="${COLORS.text2}">UTIL</text>
+  </g>`;
+
+  // trade lines
+  trades.forEach(t => {
+    const a = positions[t.seller], b = positions[t.buyer];
+    const opacity = Math.min(1, 0.3 + t.qty / 4);
+    const width = Math.max(1, Math.min(5, t.qty * 1.4));
+    const midX = (a.x + b.x) / 2;
+    const midY = (a.y + b.y) / 2;
+    html += `<path d="M ${a.x} ${a.y} Q ${midX} ${midY - 30} ${b.x} ${b.y}"
+                  fill="none" stroke="${COLORS.prim}" stroke-width="${width}"
+                  opacity="${opacity}" stroke-linecap="round"/>`;
+    html += `<text x="${midX}" y="${midY - 36}" text-anchor="middle"
+                  font-family="${FONT}" font-size="9" fill="${COLORS.prim}">${t.qty.toFixed(2)} kWh</text>`;
+  });
+
+  // nodes
+  for (let i = 0; i < N; i++) {
+    const p = positions[i];
+    const isSeller = sellers.has(i);
+    const isBuyer = buyers.has(i);
+    const isActive = isSeller || isBuyer;
+    const color = isSeller ? COLORS.pv : (isBuyer ? COLORS.grid : COLORS.text3);
+    const r = isActive ? 16 : 12;
+    html += `<g>
+      <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${COLORS.bg2}" stroke="${color}" stroke-width="${isActive?2:1}"/>
+      <text x="${p.x}" y="${p.y+4}" text-anchor="middle"
+            font-family="${FONT}" font-size="11" font-weight="500"
+            fill="${color}">${i}</text>
+      <text x="${p.x}" y="${p.role==='producer'?p.y-26:p.y+34}" text-anchor="middle"
+            font-family="${FONT}" font-size="8" fill="${COLORS.text3}"
+            letter-spacing="0.1em">${isSeller?'SELL':isBuyer?'BUY':'IDLE'}</text>
+    </g>`;
+  }
+
+  // labels
+  html += `<text x="20" y="20"  font-family="${FONT}" font-size="9" fill="${COLORS.text3}" letter-spacing="0.12em">PRODUCERS</text>`;
+  html += `<text x="20" y="312" font-family="${FONT}" font-size="9" fill="${COLORS.text3}" letter-spacing="0.12em">CONSUMERS</text>`;
+
+  svg.innerHTML = html;
+}
+
+/* ──────────────────────────────────────────────────────── */
+/* trade table                                              */
+function renderTradeTable() {
+  const day = DATA.sample_days[currentPolicy];
+  const tbody = document.getElementById('trade-tbody');
+  // Show all trades from start to currentHour (running log)
+  const rows = [];
+  for (let h = 0; h <= currentHour; h++) {
+    (day[h].trades || []).forEach(t => {
+      rows.push({ hour: day[h].hour, ...t });
+    });
+  }
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">no trades yet — daylight has not arrived</td></tr>`;
+    return;
+  }
+  // Show most recent first
+  tbody.innerHTML = rows.slice(-12).reverse().map(r => `
+    <tr>
+      <td style="color: var(--tx-3)">${String(r.hour).padStart(2,'0')}h</td>
+      <td><span style="color: var(--acc-pv)">●</span> P${String(r.seller).padStart(2,'0')}</td>
+      <td class="arrow">→</td>
+      <td><span style="color: var(--acc-grid)">●</span> P${String(r.buyer).padStart(2,'0')}</td>
+      <td>${r.qty.toFixed(2)}</td>
+      <td class="price">$${r.price.toFixed(3)}</td>
+    </tr>
+  `).join('');
+}
+
+/* ──────────────────────────────────────────────────────── */
+/* charts                                                   */
+function lineDataset(label, values, color, opts = {}) {
+  return {
+    label,
+    data: values,
+    borderColor: color,
+    backgroundColor: opts.fill ? color + '22' : 'transparent',
+    borderWidth: opts.width || 1.5,
+    fill: !!opts.fill,
+    pointRadius: opts.pointRadius ?? 0,
+    pointBackgroundColor: color,
+    borderDash: opts.dash || [],
+    tension: 0.3,
+  };
+}
+
+function buildHourLabels() {
+  return Array.from({length: 24}, (_, h) => h % 6 === 0 ? `${String(h).padStart(2,'0')}h` : '');
+}
+
+const lineOpts = (yLabel) => ({
+  responsive: true, maintainAspectRatio: false,
+  scales: {
+    x: { grid: { color: COLORS.gridLine, drawBorder: false }, ticks: { color: COLORS.text3, font: { size: 10 }} },
+    y: { grid: { color: COLORS.gridLine, drawBorder: false }, ticks: { color: COLORS.text3, font: { size: 10 }, callback: v => yLabel ? yLabel(v) : v }, beginAtZero: false }
+  },
+  plugins: {
+    tooltip: {
+      backgroundColor: COLORS.bg2, borderColor: COLORS.bg1, borderWidth: 1,
+      titleFont: { family: FONT, size: 11 }, bodyFont: { family: FONT, size: 11 },
+      titleColor: COLORS.text1, bodyColor: COLORS.text0, padding: 10,
+      displayColors: false,
+    },
+    annotation: { annotations: {} }
+  }
+});
+
+let chartPV, chartPrices, chartSOC, chartLC, chartSpend, chartP2P;
+
+function buildAllCharts() {
+  const labels = buildHourLabels();
+
+  // PV vs load
+  chartPV = makeLineChart('chart-pvload', labels, [], lineOpts(v => v.toFixed(0) + ' kW'));
+  // Prices
+  chartPrices = makeLineChart('chart-prices', labels, [], lineOpts(v => '$' + v.toFixed(2)));
+  // SOC
+  chartSOC = makeLineChart('chart-soc', labels, [], lineOpts(v => (v*100).toFixed(0) + '%'));
+
+  // Spend bar (40-day mean)
+  const policies = ['MA-TD3 (ours)', 'Greedy', 'No-Trade'];
+  const colorMap = ['MA-TD3', 'Greedy', 'No-Trade'];
+  const spendVals = policies.map(p => {
+    const r = DATA.summary.results[p];
+    return r.cost_total - r.revenue_total;
+  });
+  chartSpend = new Chart(document.getElementById('chart-spend'), {
+    type: 'bar',
+    data: {
+      labels: ['MA-TD3', 'GREEDY', 'NO-TRADE'],
+      datasets: [{
+        data: spendVals,
+        backgroundColor: colorMap.map(p => POLICY_COLOR[p] + 'cc'),
+        borderColor: colorMap.map(p => POLICY_COLOR[p]),
+        borderWidth: 1.5,
+        borderRadius: 0,
+        barThickness: 56,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { color: COLORS.text2, font: { size: 11 }}},
+        y: { grid: { color: COLORS.gridLine, drawBorder: false },
+             ticks: { color: COLORS.text3, callback: v => '$' + v },
+             title: { display: true, text: 'USD per day', color: COLORS.text3, font: { family: FONT, size: 10 } } }
+      },
+      plugins: { tooltip: lineOpts().plugins.tooltip }
+    }
+  });
+
+  // P2P share bar
+  const p2pVals = policies.map(p => DATA.summary.results[p].p2p_share * 100);
+  chartP2P = new Chart(document.getElementById('chart-p2p'), {
+    type: 'bar',
+    data: {
+      labels: ['MA-TD3', 'GREEDY', 'NO-TRADE'],
+      datasets: [{
+        data: p2pVals,
+        backgroundColor: colorMap.map(p => POLICY_COLOR[p] + 'cc'),
+        borderColor: colorMap.map(p => POLICY_COLOR[p]),
+        borderWidth: 1.5,
+        borderRadius: 0,
+        barThickness: 56,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { color: COLORS.text2, font: { size: 11 }}},
+        y: { grid: { color: COLORS.gridLine, drawBorder: false },
+             ticks: { color: COLORS.text3, callback: v => v + '%' },
+             title: { display: true, text: 'P2P share of total energy', color: COLORS.text3, font: { family: FONT, size: 10 } } }
+      },
+      plugins: { tooltip: lineOpts().plugins.tooltip }
+    }
+  });
+
+  // Learning curve (350 episodes)
+  const lc = DATA.learning_curve;
+  const epLabels = lc.map(p => p.episode);
+  // 20-step moving average
+  const raw = lc.map(p => p.total_reward);
+  const ma = raw.map((_, i) => {
+    const w = raw.slice(Math.max(0, i-19), i+1);
+    return w.reduce((s,v)=>s+v,0) / w.length;
+  });
+  chartLC = new Chart(document.getElementById('chart-lc'), {
+    type: 'line',
+    data: {
+      labels: epLabels,
+      datasets: [
+        lineDataset('raw', raw, COLORS.text3, { width: 1 }),
+        lineDataset('20-ep MA', ma, COLORS.prim, { width: 2.4 }),
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { grid: { color: COLORS.gridLine, drawBorder: false },
+             ticks: { color: COLORS.text3, font: { size: 10 }, maxTicksLimit: 12, callback: function(v, i){ const ep = epLabels[i]; return ep % 50 === 0 ? 'ep ' + ep : ''; }},
+             title: { display: true, text: 'episode', color: COLORS.text3, font: { family: FONT, size: 10 } }},
+        y: { grid: { color: COLORS.gridLine, drawBorder: false },
+             ticks: { color: COLORS.text3, font: { size: 10 }, callback: v => v.toFixed(0) },
+             title: { display: true, text: 'community reward', color: COLORS.text3, font: { family: FONT, size: 10 } } }
+      },
+      plugins: {
+        tooltip: lineOpts().plugins.tooltip,
+      },
+      animation: { duration: 600 },
+    }
+  });
+}
+
+function makeLineChart(canvasId, labels, datasets, options) {
+  return new Chart(document.getElementById(canvasId), {
+    type: 'line',
+    data: { labels, datasets },
+    options
+  });
+}
+
+function refreshSampleCharts() {
+  const day = DATA.sample_days[currentPolicy];
+  const labels = buildHourLabels();
+  const pv   = day.map(h => h.pv);
+  const load = day.map(h => h.load);
+  const buy  = day.map(h => h.buy_price);
+  const sell = day.map(h => h.sell_price);
+  const soc  = day.map(h => h.soc_mean);
+
+  // mark current hour as a thicker point on the lines
+  const cursor = (arr) => arr.map((v, i) => i === currentHour ? 4 : 0);
+
+  chartPV.data.datasets = [
+    lineDataset('PV', pv, COLORS.pv, { fill: true, pointRadius: cursor(pv) }),
+    lineDataset('load', load, COLORS.warn, { width: 1.5, dash: [3,3], pointRadius: cursor(load) }),
+  ];
+  chartPV.update('none');
+
+  chartPrices.data.datasets = [
+    lineDataset('buy',  buy,  COLORS.warn, { width: 2, pointRadius: cursor(buy) }),
+    lineDataset('sell', sell, COLORS.prim, { width: 2, dash: [3,3], pointRadius: cursor(sell) }),
+  ];
+  chartPrices.update('none');
+
+  chartSOC.data.datasets = [
+    lineDataset('soc',  soc,  COLORS.bat, { fill: true, width: 2, pointRadius: cursor(soc) }),
+  ];
+  chartSOC.options.scales.y.min = 0;
+  chartSOC.options.scales.y.max = 1;
+  chartSOC.update('none');
+}
+
+/* ──────────────────────────────────────────────────────── */
+/* refresh everything                                       */
+function refreshAll() {
+  document.getElementById('clock').innerHTML = fmtClock(currentHour);
+
+  const day = DATA.sample_days[currentPolicy];
+  const cur = day[currentHour];
+  document.getElementById('ms-buy').textContent  = '$' + cur.buy_price.toFixed(3) + '/kWh';
+  document.getElementById('ms-sell').textContent = '$' + cur.sell_price.toFixed(3) + '/kWh';
+  document.getElementById('ms-p2p').textContent  = cur.p2p.toFixed(2) + ' kWh';
+  document.getElementById('ms-grid').textContent = cur.grid.toFixed(2) + ' kWh';
+  document.getElementById('trade-count').textContent = (cur.trades?.length || 0) + ' trades';
+
+  const net = cur.pv - cur.load;
+  document.getElementById('badge-net').textContent =
+    (net > 0 ? '+' : '') + net.toFixed(1) + ' kW';
+  document.getElementById('badge-net').style.color =
+    net > 0 ? COLORS.pv : COLORS.warn;
+  document.getElementById('badge-net').style.borderColor =
+    net > 0 ? COLORS.pv : COLORS.warn;
+
+  document.getElementById('badge-soc').textContent = (cur.soc_mean * 100).toFixed(0) + '%';
+
+  renderNetwork();
+  renderTradeTable();
+  refreshSampleCharts();
+}
+
+buildAllCharts();
+refreshAll();
+</script>
+</body>
+</html>
